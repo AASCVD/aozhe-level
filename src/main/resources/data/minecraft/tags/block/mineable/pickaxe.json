@@ -1,0 +1,15 @@
+{
+	"replace": false,
+	"values": [
+		"aozhe:aether_ore",
+		"aozhe:deepslate_aether_ore",
+		"aozhe:fracture_ore",
+		"aozhe:focus_table",
+		"aozhe:altar_core",
+		"aozhe:arcanum_table"
+		,"aozhe:deepslate_fracture_ore"
+		,"aozhe:aether_block"
+		,"aozhe:fracture_block"
+		,"aozhe:mystic_block"
+	]
+}

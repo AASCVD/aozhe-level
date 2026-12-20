@@ -1,0 +1,11 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "building",
+	"ingredients": [
+		"aozhe:mystic_block"
+	],
+	"result": {
+		"count": 9,
+		"id": "aozhe:mystic_stone"
+	}
+}

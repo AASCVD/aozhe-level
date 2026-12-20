@@ -1,0 +1,13 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"aozhe:aether_stone",
+		"aozhe:aether_stone",
+		"minecraft:feather"
+	],
+	"result": {
+		"count": 2,
+		"id": "aozhe:arcane_bolt"
+	}
+}

@@ -1,0 +1,14 @@
+{
+	"layers": {
+		"humanoid": [
+			{
+				"texture": "aozhe:green_radiance"
+			}
+		],
+		"humanoid_leggings": [
+			{
+				"texture": "aozhe:green_radiance"
+			}
+		]
+	}
+}

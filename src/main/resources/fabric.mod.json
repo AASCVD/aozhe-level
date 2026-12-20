@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"id": "aozhe",
+	"version": "${version}",
+	"name": "奥者等级（自然等级）",
+	"description": "Aozhe Level: RPG leveling and attributes, 22 wands and 24 spells, elemental opposition chart, Nature Spirit and gear, altars and crafting tables, enhanced mobs and loot, guilds with shields and medals, and an open developer API.",
+	"authors": [
+		"Zero-Day"
+	],
+	"license": "MIT",
+	"icon": "assets/aozhe/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.zeroday.aozhe.AozheMod"
+		],
+		"client": [
+			"com.zeroday.aozhe.client.AozheClientMod"
+		]
+	},
+	"mixins": [
+		{
+			"config": "aozhe.mixins.json",
+			"environment": "*"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

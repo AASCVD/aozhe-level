@@ -1,0 +1,20 @@
+{
+	"required": true,
+	"package": "com.zeroday.aozhe.mixin.client",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"LivingEntityRendererMixin",
+		"ContainerScreenAccessor",
+		"ScreenAccessor",
+		"MouseHandlerMixin"
+	],
+	"mixins": [
+		"LivingEntityShieldMixin",
+		"ExperienceOrbAccessor",
+		"RangedAttributeAccessor",
+		"LivingEntityHealMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

@@ -1,0 +1,225 @@
+package com.zeroday.aozhe;
+
+import com.zeroday.aozhe.spell.NatureOrbManager;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import com.zeroday.aozhe.spell.SpellCastManager;
+import com.zeroday.aozhe.spell.FlashTrapManager;
+import com.zeroday.aozhe.spell.HolyCannonManager;
+import com.zeroday.aozhe.spell.HolyBlessingManager;
+import com.zeroday.aozhe.spell.SpecialAttrEngine;
+import com.zeroday.aozhe.mob.EnhancedMobManager;
+import com.zeroday.aozhe.spell.PaladinShieldManager;
+import com.zeroday.aozhe.spell.IceHammerManager;
+import com.zeroday.aozhe.spell.VineFieldManager;
+import com.zeroday.aozhe.spell.ThornsSkinManager;
+import com.zeroday.aozhe.spell.WindStepManager;
+import com.zeroday.aozhe.spell.FireOilManager;
+import com.zeroday.aozhe.spell.StoneWallManager;
+import com.zeroday.aozhe.spell.FrostTrapManager;
+import com.zeroday.aozhe.spell.ThunderSpearManager;
+import com.zeroday.aozhe.spell.MirrorShieldManager;
+import com.zeroday.aozhe.spell.FrostArmorManager;
+import com.zeroday.aozhe.spell.ShadowStepManager;
+import com.zeroday.aozhe.spell.FallingIceManager;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** 事件接线：击杀/死亡、登录/重生、怪物加载定级、挖矿经验。 */
+public final class AozheEvents {
+	private AozheEvents() {
+	}
+
+	public static void register() {
+		com.zeroday.aozhe.loot.ChestLootManager.init();
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			com.zeroday.aozhe.spell.StoneWallManager.clearAll();
+			com.zeroday.aozhe.spell.FrostTrapManager.clearAll();
+			ThunderSpearManager.clearAll();
+			MirrorShieldManager.clearAll();
+			FlashTrapManager.clearAll();
+			HolyCannonManager.clearAll();
+			HolyBlessingManager.clearAll();
+			FrostArmorManager.clearAll();
+			ShadowStepManager.clearAll();
+			FallingIceManager.clearAll();
+			NatureOrbManager.clearAll();
+		});
+		ServerLivingEntityEvents.AFTER_DEATH.register(AozheEvents::afterDeath);
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, amount, baseAmount, blocked) -> {
+			if (entity instanceof ServerPlayer serverPlayer) {
+				SpecialAttrEngine.onPlayerDamaged(serverPlayer);
+			}
+			ThornsSkinManager.onDamageTaken(entity, source, amount);
+			WindStepManager.onDamageTaken(entity, source);
+			MirrorShieldManager.onDamageTaken(entity, source, amount);
+			FrostArmorManager.onDamageTaken(entity, source, amount);
+			if (entity != source.getEntity() && source.getEntity() instanceof ServerPlayer attacker
+					&& ShadowStepManager.isShadowInvisible(attacker)) {
+				ShadowStepManager.reveal(attacker, true);
+			}
+		});
+		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+			AozheLevelService.applyAttributes(newPlayer);
+			AozheLevelService.sync(newPlayer);
+		});
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+			AozheLevelService.initializePlayer(handler.player);
+			SpellCastManager.syncCooldowns(handler.player);
+		});
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			SpellCastManager.onPlayerLeave(handler.player.getUUID());
+			SpecialAttrEngine.onPlayerLeave(handler.player.getUUID());
+			HolyCannonManager.onPlayerLeave(handler.player.getUUID());
+			com.zeroday.aozhe.guild.GuildMedals.onPlayerLeave(handler.player);
+		});
+		ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+			// 领地内不生成怪物：敌对怪物（核心自身除外）在公会领地内加载时直接移除
+			if (entity instanceof net.minecraft.world.entity.monster.Enemy
+					&& !(entity instanceof com.zeroday.aozhe.entity.GuildCoreEntity)
+					&& com.zeroday.aozhe.guild.GuildManager.getGuildAt(world, entity.getX(), entity.getZ()) != null) {
+				entity.discard();
+				return;
+			}
+			if (entity instanceof Mob mob && !(entity instanceof com.zeroday.aozhe.entity.GuildCoreEntity)
+					&& !(entity instanceof com.zeroday.aozhe.entity.NatureSpiritEntity)) {
+				String dimension = world.dimension().identifier().toString();
+				if (AozheConfig.get().mobLevel.dimensions.contains(dimension)) {
+					Integer stored = AozheAttachments.mobLevel(mob);
+					if (stored == null) {
+						AozheMobLeveling.assignLevel(mob, world);
+					} else {
+						AozheMobLeveling.ensureStats(mob, world, stored, false);
+					}
+					EnhancedMobManager.sanitize(mob);
+					EnhancedMobManager.tryEnhanceOnSpawn(mob, world);
+				}
+			}
+			if (entity instanceof com.zeroday.aozhe.entity.IceDemonEntity iceDemon) {
+				iceDemon.ensureIceWand(world.getRandom());
+			}
+		});
+		PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
+			if (world instanceof ServerLevel && player instanceof ServerPlayer serverPlayer) {
+				awardMiningXp(serverPlayer, state);
+			}
+		});
+		// 周期性补发同步快照，保证客户端 HUD 一定拿到最新等级/经验/法力（2 秒一次，数据量很小）
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			SpellCastManager.tick(server);
+			SpecialAttrEngine.tick(server);
+			EnhancedMobManager.tick(server);
+			PaladinShieldManager.tick(server);
+			IceHammerManager.tick(server);
+			VineFieldManager.tick(server);
+			ThornsSkinManager.tick(server);
+			WindStepManager.tick(server);
+			FireOilManager.tick(server);
+			StoneWallManager.tick(server);
+			FrostTrapManager.tick(server);
+			ThunderSpearManager.tick(server);
+			MirrorShieldManager.tick(server);
+			FrostArmorManager.tick(server);
+			ShadowStepManager.tick(server);
+			FallingIceManager.tick(server);
+			FlashTrapManager.tick(server);
+			HolyCannonManager.tick(server);
+			HolyBlessingManager.tick(server);
+			NatureOrbManager.tick(server);
+			int tick = server.getTickCount();
+			// 每秒按所在位置奥法浓度恢复法力（仅在未满时）
+			if (tick % 20 == 0) {
+				for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+					if (player.isDeadOrDying()) {
+						continue;
+					}
+					AozhePlayerData data = AozheLevelService.data(player);
+					if (data.mana < AozheLevelService.maxMana(data)) {
+						double concentration = ArcaneConcentration.at(player.level(), player.getX(), player.getZ());
+						double regen = ArcaneConcentration.manaRegenPerSecond(concentration)
+								* com.zeroday.aozhe.guild.GuildManager.manaRegenMultiplier(player)
+								* HolyCannonManager.manaRegenFactor(player);
+						if (regen > 0.0) {
+							AozheLevelService.addMana(player, regen);
+						}
+					}
+				}
+			}
+			if (tick % 40 == 0) {
+				for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+					AozheLevelService.sync(player);
+				}
+			}
+		});
+	}
+
+	private static void afterDeath(LivingEntity entity, DamageSource source) {
+		if (!(entity.level() instanceof ServerLevel serverLevel)) {
+			return;
+		}
+		EnhancedMobManager.onDeath(entity, serverLevel);
+		Player killer = resolveKiller(entity, source);
+		if (entity instanceof ServerPlayer victim) {
+			int victimLevelBefore = AozheLevelService.data(victim).level;
+			if (killer instanceof ServerPlayer serverKiller && serverKiller != victim) {
+				AozheConfig.PvpCfg pvp = AozheConfig.get().pvp;
+				double multiplier = AozheLevelService.pvpXpMultiplier(serverKiller, victim.getUUID(), System.currentTimeMillis());
+				double xp = victimLevelBefore * pvp.xpPerVictimLevel * multiplier;
+				if (xp > 0.0) {
+					AozheLevelService.addExp(serverKiller, xp);
+				}
+			}
+			// 玩家自身死亡：等级 −2（最低 0），保留当前经验进度
+			AozheLevelService.addLevels(victim, -AozheConfig.get().pvp.deathLevelLoss);
+		} else if (entity instanceof Mob mob) {
+			if (killer instanceof ServerPlayer serverKiller) {
+				int mobLevel = AozheMobLeveling.getOrAssignLevel(mob, serverLevel);
+				double xp = AozheMobLeveling.computeKillXp(mob, mobLevel);
+				xp *= SpecialAttrEngine.consumeSpellKillXpMultiplier(entity);
+				if (xp > 0.0) {
+					AozheLevelService.addExp(serverKiller, xp);
+				}
+				com.zeroday.aozhe.entity.AozheOrbEntities.onHighManaMobKilled(serverLevel, mob, mobLevel);
+			}
+		}
+	}
+
+	private static Player resolveKiller(LivingEntity victim, DamageSource source) {
+		if (source.getEntity() instanceof Player player) {
+			return player;
+		}
+		if (victim.getKillCredit() instanceof Player player) {
+			return player;
+		}
+		return null;
+	}
+
+	private static void awardMiningXp(ServerPlayer player, BlockState state) {
+		Identifier blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+		// 魔法矿（秘石矿/裂石矿及其深板岩变种）改为掉落法力粒子球与法力经验球，不再直接给奥者经验
+		if (isMagicOre(blockId.toString())) {
+			return;
+		}
+		Double xp = AozheConfig.get().miningXp.get(blockId.toString());
+		if (xp != null && xp > 0.0) {
+			AozheLevelService.addExp(player, xp);
+		}
+	}
+
+	private static boolean isMagicOre(String blockId) {
+		return "aozhe:aether_ore".equals(blockId) || "aozhe:deepslate_aether_ore".equals(blockId)
+				|| "aozhe:fracture_ore".equals(blockId) || "aozhe:deepslate_fracture_ore".equals(blockId);
+	}
+}

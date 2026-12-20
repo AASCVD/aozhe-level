@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"O": "minecraft:obsidian",
+		"A": "aozhe:aether_stone",
+		"F": "aozhe:fracture_stone"
+	},
+	"pattern": [
+		"AOA",
+		"OFO",
+		"AOA"
+	],
+	"result": {
+		"id": "aozhe:focus_table"
+	}
+}

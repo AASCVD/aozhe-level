@@ -1,0 +1,12 @@
+{
+	"parent": "minecraft:block/cube",
+	"textures": {
+		"down": "aozhe:block/arcanum_table_bottom",
+		"up": "aozhe:block/arcanum_table_top",
+		"north": "aozhe:block/arcanum_table_front",
+		"west": "aozhe:block/arcanum_table_front",
+		"south": "aozhe:block/arcanum_table_side",
+		"east": "aozhe:block/arcanum_table_side",
+		"particle": "aozhe:block/arcanum_table_front"
+	}
+}

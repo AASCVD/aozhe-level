@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": "aozhe:aether_stone",
+		"O": "minecraft:obsidian",
+		"C": "aozhe:altar_core",
+		"F": "aozhe:fracture_stone"
+	},
+	"pattern": [
+		" A ",
+		"OCO",
+		" F "
+	],
+	"result": {
+		"id": "aozhe:arcanum_table"
+	}
+}

@@ -1,0 +1,12 @@
+{
+	"parent": "minecraft:block/cube",
+	"textures": {
+		"down": "aozhe:block/focus_table_bottom",
+		"up": "aozhe:block/focus_table_top",
+		"north": "aozhe:block/focus_table_front",
+		"west": "aozhe:block/focus_table_front",
+		"south": "aozhe:block/focus_table_side",
+		"east": "aozhe:block/focus_table_side",
+		"particle": "aozhe:block/focus_table_front"
+	}
+}
