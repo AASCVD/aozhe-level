@@ -29,7 +29,7 @@
 - **元素抗性说明修正**：冰魔火/地狱抗性维持 −70%；按实际对立表火不克制冰，冰魔受到火/地狱均为 1.70×（此前文字说明有误，以游戏内元素表为准）。
 
 ### English changelog (for Modrinth)
-**0.2.0 — unreleased**
+**0.2.0 — 2026-12-20**
 
 - Added the 15-element opposition chart (Metal, Earth and Wind added): counters deal x1.5, countered elements deal x0.75, neutral x1.0; shown as a live page in the in-game guide and exposed through new AozheApi element-counter methods.
 - Added the neutral **Nature Spirit** (3D emerald orb, 60 HP, Nature +90%, Ice -30%, Fire/Hell -80%). When hurt it fires a homing green orb (6 Nature damage, 2s cooldown). Rare natural spawns and spawn egg. Drops: Nature Core 0.5%; Nature Staff / random Green Radiance piece / Nature Sword 0.005% each.
@@ -39,10 +39,11 @@
 - Nature Burst now has a proper built-in spell entry, icon and description in the wand spell screen. Redrew Nature Sword, Green Radiance armor icons/layers, Nature Staff and Nature Spirit art.
 - Fixed player spells ignoring neutral / modded mobs that do not implement vanilla `Enemy` (Falling Ice now prefers the aimed target, then hostile mobs, then other mobs; fixed Fire Oil, Frost Trap, Ice Hammer, Vines, Thunder Spear chains, Flash Trap).
 - Fixed being able to draw the bow while a spell is on cooldown (server `ChantCancel` packet + cooldown resync on join and slot switch).
+- Open-source release: full source code is published under the MIT License at https://github.com/AASCVD/aozhe-level, and version 0.2.0 was uploaded to Modrinth and CurseForge.
 
 ---
 
-## 0.1.0（2026-12-20，已发布 Modrinth）
+## 0.1.0（2026-12-20，早期版本，已被 0.2.0 取代）
 
 ### 新增
 - 初始发布：奥者等级/经验/自由属性点、21 法杖、23 法术（含稀有傻瓜蛋、史诗圣光炮、优秀圣光福照）、奥者祭坛/聚法台/奥秘台、强化怪物与战利品、公会领地/保护罩/核心、奥者指南书；Minecraft 26.3 Fabric，Java 25，Fabric API，中英文。
