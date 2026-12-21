@@ -18,6 +18,13 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.component.Consumable;
+import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.ItemUseAnimation;
+import java.util.List;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.item.equipment.EquipmentAsset;
 import net.minecraft.world.item.equipment.EquipmentAssets;
@@ -92,6 +99,14 @@ public final class AozheItems {
 	public static final Item GUIDE_BOOK = register("guide_book", new com.zeroday.aozhe.item.GuideBookItem(
 			new Item.Properties().setId(itemKey("guide_book")).stacksTo(16)));
 
+	/** 奥法法杖修复器（方块物品）：放置后右键打开修复界面，消耗秘石恢复放入法杖的耐久（每颗秘石 +50 耐久）。 */
+	public static final Item WAND_REPAIRER = register("wand_repairer", new BlockItem(AozheBlocks.WAND_REPAIRER,
+			new Item.Properties().setId(itemKey("wand_repairer")).useBlockDescriptionPrefix()));
+
+	/** 近战武器升级台（方块物品）。 */
+	public static final Item MELEE_UPGRADE_TABLE = register("melee_upgrade_table", new BlockItem(AozheBlocks.MELEE_UPGRADE_TABLE,
+			new Item.Properties().setId(itemKey("melee_upgrade_table")).useBlockDescriptionPrefix()));
+
 	/** 自然核心：升级自然系技能的必需品（如自然爆及既有自然元素法术）。 */
 	public static final Item NATURE_CORE = register("nature_core", new Item(
 			new Item.Properties().setId(itemKey("nature_core")).stacksTo(64)));
@@ -114,6 +129,19 @@ public final class AozheItems {
 	public static final Item GREEN_RADIANCE_BOOTS = register("green_radiance_boots",
 			createGreenArmor("green_radiance_boots", EquipmentSlot.FEET, EquipmentSlotGroup.FEET, 850, 1, 2));
 
+	/** 生巨牛肉：恢复 3 点饱食度，生吃获得 5 秒反胃。 */
+	public static final Item RAW_GIANT_BEEF = register("raw_giant_beef", createGiantBeef("raw_giant_beef",
+			"tooltip.aozhe.raw_giant_beef", 3, 0.1F, List.of(new MobEffectInstance(MobEffects.NAUSEA, 100, 0))));
+
+	/** 熟巨牛肉排：恢复 20 点饱食度，获得力量 III 2 分钟。 */
+	public static final Item COOKED_GIANT_BEEF = register("cooked_giant_beef", createGiantBeef("cooked_giant_beef",
+			"tooltip.aozhe.cooked_giant_beef", 20, 1.0F, List.of(new MobEffectInstance(MobEffects.STRENGTH, 2400, 2))));
+
+	/** 巨牛之剑：攻击力 8、无元素、耐久 500，命中概率翻倍伤害与触发力量 III。 */
+	public static final Item GIANT_BULL_SWORD = register("giant_bull_sword",
+			new com.zeroday.aozhe.item.GiantBullSwordItem(
+					com.zeroday.aozhe.item.GiantBullSwordItem.createProperties(itemKey("giant_bull_sword"))));
+
 	private AozheItems() {
 	}
 
@@ -131,6 +159,20 @@ public final class AozheItems {
 						.build())
 				.attributes(modifiers);
 		return new com.zeroday.aozhe.item.GreenRadianceArmorItem(props, blessingBonus);
+	}
+
+	private static Item createGiantBeef(String name, String tooltipKey, int nutrition, float saturationModifier, List<MobEffectInstance> effects) {
+		ResourceKey<Item> key = itemKey(name);
+		FoodProperties food = new FoodProperties.Builder().nutrition(nutrition).saturationModifier(saturationModifier).build();
+		Consumable.Builder consumable = Consumable.builder()
+				.consumeSeconds(1.6F)
+				.animation(ItemUseAnimation.EAT)
+				.sound(SoundEvents.GENERIC_EAT);
+		for (MobEffectInstance effect : effects) {
+			consumable.onConsume(new ApplyStatusEffectsConsumeEffect(effect));
+		}
+		Item.Properties props = new Item.Properties().setId(key).stacksTo(64).food(food, consumable.build());
+		return new com.zeroday.aozhe.item.GiantBeefItem(props, tooltipKey);
 	}
 
 	public static void init() {

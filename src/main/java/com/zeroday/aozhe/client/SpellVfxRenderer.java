@@ -347,8 +347,13 @@ public final class SpellVfxRenderer extends EntityRenderer<SpellVfxEntity, Spell
 		float[] warm = {1.0F, 0.97F, 0.82F};
 		float[] white = {1.0F, 1.0F, 1.0F};
 		float[] cyan = {0.42F, 0.86F, 1.0F};
-		double base = (channel ? 1.42 : 1.02) * (0.97 + 0.03 * Math.sin(state.entityAge * 0.65 + state.seedId));
+		// 第一人称施法者镜头距离炮口约 1.2 格：缩细光束、从镜头前方开始绘制并隐藏炮口光球，避免糊满视野。
+		boolean firstPersonView = state.camDistSq < 4.0;
+		double base = (channel ? 1.42 : 1.02) * (0.97 + 0.03 * Math.sin(state.entityAge * 0.65 + state.seedId))
+				* (firstPersonView ? 0.55 : 1.0);
 		double length = range;
+		double beamStart = firstPersonView ? Math.min(length * 0.25, 1.6) : 0.0;
+		double visibleLength = Math.max(0.25, length - beamStart);
 		double age = state.entityAge / 20.0;
 		// 1) 七层径向衰减光带（相机朝向），沿长度分段并叠加流动能量脉冲
 		double[] widths = {3.60, 2.55, 1.70, 1.12, 0.72, 0.40, 0.19};
@@ -359,8 +364,8 @@ public final class SpellVfxRenderer extends EntityRenderer<SpellVfxEntity, Spell
 			double lw = base * widths[layer];
 			float la = baseAlpha[layer];
 			for (int i = 0; i < segs; i++) {
-				double t0 = length * i / segs;
-				double t1 = length * (i + 1) / segs;
+				double t0 = beamStart + visibleLength * i / segs;
+				double t1 = beamStart + visibleLength * (i + 1) / segs;
 				double f0 = t0 / length, f1 = t1 / length;
 				float fade0 = (float) (1.0 - 0.40 * f0);
 				float fade1 = (float) (1.0 - 0.40 * f1);
@@ -374,8 +379,8 @@ public final class SpellVfxRenderer extends EntityRenderer<SpellVfxEntity, Spell
 			}
 		}
 		// 2) 中央白热细芯（双轴交叉增强立体感）
-		beamRibbonSeg(vc, pose, ax, ay, az, dx, dy, dz, 0.0, length, base * 0.085, base * 0.06, white, 0.98F, 0.72F);
-		beamRibbonSeg(vc, pose, bx, by, bz, dx, dy, dz, 0.0, length, base * 0.13, base * 0.08, warm, 0.55F, 0.35F);
+		beamRibbonSeg(vc, pose, ax, ay, az, dx, dy, dz, beamStart, length, base * 0.085, base * 0.06, white, 0.98F, 0.72F);
+		beamRibbonSeg(vc, pose, bx, by, bz, dx, dy, dz, beamStart, length, base * 0.13, base * 0.08, warm, 0.55F, 0.35F);
 		// 3) 螺旋电弧：引导双螺旋（金/青）+ 外层柔光；立即释放单金螺旋
 		double helixR = base * 1.45;
 		double turns = Math.max(6.0, length / 24.0);
@@ -387,7 +392,7 @@ public final class SpellVfxRenderer extends EntityRenderer<SpellVfxEntity, Spell
 			double px = 0, py = 0, pz = 0;
 			for (int i = 0; i <= hSegs; i++) {
 				double f = (double) i / hSegs;
-				double t = length * f;
+				double t = beamStart + visibleLength * f;
 				double ang = f * turns * Math.PI * 2.0 + phase;
 				double c = Math.cos(ang) * helixR;
 				double sn = Math.sin(ang) * helixR;
@@ -409,6 +414,9 @@ public final class SpellVfxRenderer extends EntityRenderer<SpellVfxEntity, Spell
 		double spacing = 22.0;
 		double offsetFast = (age * 38.0) % spacing;
 		for (double t = offsetFast; t < length; t += spacing) {
+			if (t < beamStart) {
+				continue;
+			}
 			double f = t / length;
 			float ra = (float) ((0.50 + 0.30 * Math.sin(t * 0.18 + age * 5.0)) * (1.0 - 0.3 * f));
 			beamRing(vc, pose, dx, dy, dz, ax, ay, az, bx, by, bz, t, base * 1.58, base * 0.26, 14, goldL, ra);
@@ -416,6 +424,9 @@ public final class SpellVfxRenderer extends EntityRenderer<SpellVfxEntity, Spell
 		}
 		double offsetSlow = ((age * 14.0) + spacing * 0.5) % (spacing * 1.6);
 		for (double t = offsetSlow; t < length; t += spacing * 1.6) {
+			if (t < beamStart) {
+				continue;
+			}
 			double f = t / length;
 			float ra = (float) ((0.42 + 0.22 * Math.sin(t * 0.13 - age * 4.0)) * (1.0 - 0.35 * f));
 			beamRing(vc, pose, dx, dy, dz, ax, ay, az, bx, by, bz, t, base * 1.40, base * 0.16, 12, cyan, ra);
@@ -424,6 +435,9 @@ public final class SpellVfxRenderer extends EntityRenderer<SpellVfxEntity, Spell
 		int sparks = channel ? 44 : 30;
 		for (int i = 0; i < sparks; i++) {
 			double t = ((i * 19.0 + age * (channel ? 46.0 : 36.0) + state.seedId * 3.0) % Math.max(1.0, length));
+			if (t < beamStart) {
+				continue;
+			}
 			double ang = i * 2.39996 + age * (channel ? 5.5 : 3.8);
 			double r = base * (0.95 + 0.55 * Math.sin(i * 1.7 + age * 4.2));
 			double px = dx * t + ax * Math.cos(ang) * r + bx * Math.sin(ang) * r;
@@ -435,21 +449,23 @@ public final class SpellVfxRenderer extends EntityRenderer<SpellVfxEntity, Spell
 			double projY = px * up.x + py * up.y + pz * up.z;
 			billboardDiamond(vc, pose, right, up, projX, projY, 0.0, base * (0.055 + 0.05 * (i % 4) / 3.0), sc, Math.max(0.0F, sa));
 		}
-		// 6) 炮口：旋转魔法环 + 多层光球 + 星芒
-		double orbPulse = 0.90 + 0.10 * Math.sin(age * 16.0 + state.seedId);
-		billboardRing(vc, pose, right, up, 0.0, 0.0, 0.0, base * 2.25 * orbPulse, base * 0.48, gold, 0.42F, 22);
-		billboardRing(vc, pose, right, up, 0.0, 0.0, 0.0, base * 1.55 * orbPulse, base * 0.30, cyan, 0.30F, 18);
-		billboardOrb(vc, pose, right, up, 0.0, 0.0, 0.0, base * 2.5 * orbPulse, gold, 0.20F);
-		billboardOrb(vc, pose, right, up, 0.0, 0.0, 0.0, base * 1.55 * orbPulse, goldL, 0.52F);
-		billboardOrb(vc, pose, right, up, 0.0, 0.0, 0.0, base * 0.72 * orbPulse, white, 0.95F);
-		for (int i = 0; i < 8; i++) {
-			double ang = i * Math.PI / 4.0 + age * 1.4;
-			double r = base * (2.35 + 0.25 * Math.sin(age * 8.0 + i));
-			double sx = ax * Math.cos(ang) + bx * Math.sin(ang);
-			double sy = ay * Math.cos(ang) + by * Math.sin(ang);
-			double sz = az * Math.cos(ang) + bz * Math.sin(ang);
-			billboardDiamond(vc, pose, right, up, sx * r, sy * r, sz * r, base * (0.30 + (i % 2) * 0.12),
-					i % 2 == 0 ? goldL : cyan, 0.68F);
+		// 6) 炮口：旋转魔法环 + 多层光球 + 星芒（第一人称镜头贴脸时隐藏，避免挡视野）
+		if (!firstPersonView) {
+			double orbPulse = 0.90 + 0.10 * Math.sin(age * 16.0 + state.seedId);
+			billboardRing(vc, pose, right, up, 0.0, 0.0, 0.0, base * 2.25 * orbPulse, base * 0.48, gold, 0.42F, 22);
+			billboardRing(vc, pose, right, up, 0.0, 0.0, 0.0, base * 1.55 * orbPulse, base * 0.30, cyan, 0.30F, 18);
+			billboardOrb(vc, pose, right, up, 0.0, 0.0, 0.0, base * 2.5 * orbPulse, gold, 0.20F);
+			billboardOrb(vc, pose, right, up, 0.0, 0.0, 0.0, base * 1.55 * orbPulse, goldL, 0.52F);
+			billboardOrb(vc, pose, right, up, 0.0, 0.0, 0.0, base * 0.72 * orbPulse, white, 0.95F);
+			for (int i = 0; i < 8; i++) {
+				double ang = i * Math.PI / 4.0 + age * 1.4;
+				double r = base * (2.35 + 0.25 * Math.sin(age * 8.0 + i));
+				double sx = ax * Math.cos(ang) + bx * Math.sin(ang);
+				double sy = ay * Math.cos(ang) + by * Math.sin(ang);
+				double sz = az * Math.cos(ang) + bz * Math.sin(ang);
+				billboardDiamond(vc, pose, right, up, sx * r, sy * r, sz * r, base * (0.30 + (i % 2) * 0.12),
+						i % 2 == 0 ? goldL : cyan, 0.68F);
+			}
 		}
 		// 7) 光束末端冲击光球（被公会保护罩截断时落在护罩边界）
 		double ex = dx * length, ey = dy * length, ez = dz * length;

@@ -175,4 +175,14 @@ public class AozheTauntBannerEntity extends PathfinderMob {
 		}
 		return entity instanceof AbstractVillager;
 	}
+
+	@Override
+	protected net.minecraft.sounds.SoundEvent getHurtSound(net.minecraft.world.damagesource.DamageSource source) {
+		return SoundEvents.WOOD_HIT;
+	}
+
+	@Override
+	protected net.minecraft.sounds.SoundEvent getDeathSound() {
+		return SoundEvents.WOOD_BREAK;
+	}
 }

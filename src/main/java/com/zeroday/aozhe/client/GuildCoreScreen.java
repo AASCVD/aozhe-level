@@ -54,8 +54,8 @@ public final class GuildCoreScreen extends Screen {
 	@Override
 	protected void init() {
 		super.init();
-		panelX = (this.width - PANEL_W) / 2;
-		panelY = (this.height - PANEL_H) / 2;
+		panelX = Math.max(0, (this.width - PANEL_W) / 2);
+		panelY = Math.max(0, (this.height - PANEL_H) / 2);
 		rebuildGuildWidgets();
 	}
 
@@ -106,11 +106,12 @@ public final class GuildCoreScreen extends Screen {
 					0xFF8C6CE0, 0xFF4A348A, 0xEE2A1F4D, 0xEE45357C, 0xFFE8E0FF,
 					() -> ClientPlayNetworking.send(new GuildPayloads.GuildAction("invite", uuid))));
 		}
-		addRenderableWidget(new SpellActionButton(panelX + 10, panelY + 298, 140, 18,
+		int footerY = Math.min(panelY + 298, Math.max(panelY + 104, this.height - 22));
+		addRenderableWidget(new SpellActionButton(panelX + 10, footerY, 140, 18,
 				Component.translatable("screen.aozhe.guild.core_template"),
 				0xFFD59BFF, 0xFF6A3596, 0xEE2E1A4A, 0xEE4D2B78, 0xFFFFF0FF,
 				() -> ClientPlayNetworking.send(new GuildPayloads.GuildAction("open_template", ""))));
-		addRenderableWidget(new SpellActionButton(panelX + 244, panelY + 298, 114, 18,
+		addRenderableWidget(new SpellActionButton(panelX + 244, footerY, 114, 18,
 				Component.translatable("button.aozhe.close"),
 				0xFF35D8FF, 0xFF1A6A86, 0xEE0F3A4D, 0xEE1D6685, 0xFFE8FBFF, this::onClose));
 	}

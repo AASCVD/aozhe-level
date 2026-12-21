@@ -27,6 +27,7 @@ import com.zeroday.aozhe.spell.MirrorShieldManager;
 import com.zeroday.aozhe.spell.FrostArmorManager;
 import com.zeroday.aozhe.spell.ShadowStepManager;
 import com.zeroday.aozhe.spell.FallingIceManager;
+import com.zeroday.aozhe.spell.ArcaneFlightManager;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -56,16 +57,40 @@ public final class AozheEvents {
 			ShadowStepManager.clearAll();
 			FallingIceManager.clearAll();
 			NatureOrbManager.clearAll();
+			ArcaneFlightManager.clearAll();
 		});
 		ServerLivingEntityEvents.AFTER_DEATH.register(AozheEvents::afterDeath);
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, amount, baseAmount, blocked) -> {
 			if (entity instanceof ServerPlayer serverPlayer) {
 				SpecialAttrEngine.onPlayerDamaged(serverPlayer);
+				com.zeroday.aozhe.armor.ArmorQualitySystem.onPlayerHurt(serverPlayer, source);
 			}
 			ThornsSkinManager.onDamageTaken(entity, source, amount);
 			WindStepManager.onDamageTaken(entity, source);
 			MirrorShieldManager.onDamageTaken(entity, source, amount);
 			FrostArmorManager.onDamageTaken(entity, source, amount);
+			if (!blocked && entity.level() instanceof ServerLevel hitLevel) {
+				com.zeroday.aozhe.melee.MeleeAffixRuntime.onPlayerHurt(entity, source, hitLevel);
+			}
+			if (!blocked && entity != source.getEntity() && source.getDirectEntity() == source.getEntity()
+					&& source.is(net.minecraft.tags.DamageTypeTags.IS_PLAYER_ATTACK)
+					&& source.getEntity() instanceof ServerPlayer attacker
+					&& attacker.getMainHandItem().getItem() instanceof com.zeroday.aozhe.item.NatureSwordItem) {
+				com.zeroday.aozhe.item.NatureSwordItem.rollHealOnHit(attacker);
+			}
+			if (!blocked && entity != source.getEntity() && source.getDirectEntity() == source.getEntity()
+					&& source.is(net.minecraft.tags.DamageTypeTags.IS_PLAYER_ATTACK)
+					&& source.getEntity() instanceof ServerPlayer attacker
+					&& attacker.getMainHandItem().getItem() instanceof com.zeroday.aozhe.item.GiantBullSwordItem) {
+				com.zeroday.aozhe.item.GiantBullSwordItem.rollStrengthOnHit(attacker);
+			}
+			if (!blocked && entity != source.getEntity() && source.getDirectEntity() == source.getEntity()
+					&& source.is(net.minecraft.tags.DamageTypeTags.IS_PLAYER_ATTACK)
+					&& source.getEntity() instanceof ServerPlayer attacker
+					&& com.zeroday.aozhe.melee.MeleeWeaponSystem.isMeleeWeapon(attacker.getMainHandItem())) {
+				com.zeroday.aozhe.melee.MeleeAffixRuntime.onHit(attacker, entity, attacker.getMainHandItem(),
+						Math.max(amount, baseAmount), source);
+			}
 			if (entity != source.getEntity() && source.getEntity() instanceof ServerPlayer attacker
 					&& ShadowStepManager.isShadowInvisible(attacker)) {
 				ShadowStepManager.reveal(attacker, true);
@@ -74,14 +99,30 @@ public final class AozheEvents {
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
 			AozheLevelService.applyAttributes(newPlayer);
 			AozheLevelService.sync(newPlayer);
+			SpellCastManager.syncCooldowns(newPlayer);
+			com.zeroday.aozhe.network.WandPayloads.syncSelectedSlot(newPlayer);
+			// 重生时原版会重置属性/生命；下一tick数据复制完成后再次确保奥者生命上限与满血生效
+			if (newPlayer.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+				serverLevel.getServer().execute(() -> {
+					if (newPlayer.isAlive()) {
+						AozheLevelService.applyAttributes(newPlayer);
+						newPlayer.setHealth(newPlayer.getMaxHealth());
+						AozheLevelService.sync(newPlayer);
+					}
+				});
+			}
 		});
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			AozheLevelService.initializePlayer(handler.player);
+			SpellCastManager.restoreCooldowns(handler.player);
 			SpellCastManager.syncCooldowns(handler.player);
+			com.zeroday.aozhe.network.WandPayloads.syncSelectedSlot(handler.player);
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-			SpellCastManager.onPlayerLeave(handler.player.getUUID());
+			SpellCastManager.onPlayerLeave(handler.player);
+			ArcaneFlightManager.onPlayerLeave(handler.player);
 			SpecialAttrEngine.onPlayerLeave(handler.player.getUUID());
+			com.zeroday.aozhe.armor.ArmorQualitySystem.onPlayerLeave(handler.player.getUUID());
 			HolyCannonManager.onPlayerLeave(handler.player.getUUID());
 			com.zeroday.aozhe.guild.GuildMedals.onPlayerLeave(handler.player);
 		});
@@ -94,7 +135,8 @@ public final class AozheEvents {
 				return;
 			}
 			if (entity instanceof Mob mob && !(entity instanceof com.zeroday.aozhe.entity.GuildCoreEntity)
-					&& !(entity instanceof com.zeroday.aozhe.entity.NatureSpiritEntity)) {
+					&& !(entity instanceof com.zeroday.aozhe.entity.NatureSpiritEntity)
+					&& !(entity instanceof com.zeroday.aozhe.entity.TestDummyEntity)) {
 				String dimension = world.dimension().identifier().toString();
 				if (AozheConfig.get().mobLevel.dimensions.contains(dimension)) {
 					Integer stored = AozheAttachments.mobLevel(mob);
@@ -117,7 +159,13 @@ public final class AozheEvents {
 			}
 		});
 		// 周期性补发同步快照，保证客户端 HUD 一定拿到最新等级/经验/法力（2 秒一次，数据量很小）
+		ServerTickEvents.END_SERVER_TICK.register(com.zeroday.aozhe.melee.MeleeAffixRuntime::tick);
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			if (server.getTickCount() % 20 == 0) {
+				for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+					AozheLevelService.ensureAttributes(online);
+				}
+			}
 			SpellCastManager.tick(server);
 			SpecialAttrEngine.tick(server);
 			EnhancedMobManager.tick(server);
@@ -138,6 +186,7 @@ public final class AozheEvents {
 			HolyCannonManager.tick(server);
 			HolyBlessingManager.tick(server);
 			NatureOrbManager.tick(server);
+			ArcaneFlightManager.tick(server);
 			int tick = server.getTickCount();
 			// 每秒按所在位置奥法浓度恢复法力（仅在未满时）
 			if (tick % 20 == 0) {
@@ -169,9 +218,11 @@ public final class AozheEvents {
 		if (!(entity.level() instanceof ServerLevel serverLevel)) {
 			return;
 		}
+		com.zeroday.aozhe.melee.MeleeAffixRuntime.onKill(entity, source, serverLevel);
 		EnhancedMobManager.onDeath(entity, serverLevel);
 		Player killer = resolveKiller(entity, source);
 		if (entity instanceof ServerPlayer victim) {
+			ArcaneFlightManager.onPlayerDeath(victim);
 			int victimLevelBefore = AozheLevelService.data(victim).level;
 			if (killer instanceof ServerPlayer serverKiller && serverKiller != victim) {
 				AozheConfig.PvpCfg pvp = AozheConfig.get().pvp;

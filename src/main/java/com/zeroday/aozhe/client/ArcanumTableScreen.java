@@ -53,6 +53,8 @@ public final class ArcanumTableScreen extends AbstractContainerScreen<ArcanumTab
 	@Override
 	protected void init() {
 		super.init();
+		topPos = Math.max(0, topPos);
+		leftPos = Math.max(0, leftPos);
 		int buttonW = 94;
 		int buttonH = 18;
 		int buttonY = topPos + 20;
@@ -64,8 +66,9 @@ public final class ArcanumTableScreen extends AbstractContainerScreen<ArcanumTab
 				Component.translatable("button.aozhe.close"),
 				0xFF35D8FF, 0xFF1A6A86, 0xEE0F3A4D, 0xEE1D6685, 0xFFE8FBFF, this::onClose);
 		addRenderableWidget(closeButton);
-		// 升级按钮独立放在界面底部
-		upgradeButton = new SpellActionButton(leftPos + (PANEL_W - buttonW) / 2, topPos + 231, buttonW, buttonH,
+		// 升级按钮独立放在界面底部；窗口较矮时上移到屏幕内，避免默认布局下被挤出屏幕。
+		int upgradeY = Math.min(topPos + 231, Math.max(topPos + 42, this.height - buttonH - 4));
+		upgradeButton = new SpellActionButton(leftPos + (PANEL_W - buttonW) / 2, upgradeY, buttonW, buttonH,
 				Component.translatable("button.aozhe.arcanum.upgrade"),
 				0xFFD59BFF, 0xFF6A3596, 0xEE2E1A4A, 0xEE4D2B78, 0xFFFFF0FF, this::upgradeSelected);
 		addRenderableWidget(upgradeButton);

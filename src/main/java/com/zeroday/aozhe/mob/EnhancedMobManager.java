@@ -182,6 +182,7 @@ public final class EnhancedMobManager {
 		}
 		WandData data = WandComponents.getOrDefault(wandStack);
 		List<Spell> spells = new ArrayList<>(SpellRegistry.all());
+		spells.removeIf(spell -> !spell.canBeMobCarried());
 		if (!spells.isEmpty()) {
 			int slots = data.slotCount();
 			int installCount = Math.min(slots, 1 + random.nextInt(3));
@@ -625,7 +626,8 @@ public final class EnhancedMobManager {
 			List<Spell> spells = new ArrayList<>(SpellRegistry.all());
 			spells.removeIf(spell -> spell.id().equals(com.zeroday.aozhe.spell.FlashTrapSpell.ID)
 					|| spell.id().equals(com.zeroday.aozhe.spell.HolyCannonSpell.ID)
-					|| spell.id().equals(com.zeroday.aozhe.spell.HolyBlessingSpell.ID));
+					|| spell.id().equals(com.zeroday.aozhe.spell.HolyBlessingSpell.ID)
+					|| !spell.canBeMobCarried());
 			if (!spells.isEmpty()) {
 				Spell spell = spells.get(random.nextInt(spells.size()));
 				WandQuality quality = SpellRegistry.maxQuality(spell.id());

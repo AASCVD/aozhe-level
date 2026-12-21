@@ -57,5 +57,6 @@ public final class WandComponents {
 
 	public static void set(ItemStack stack, WandData data) {
 		stack.set(WAND_DATA, data);
+		com.zeroday.aozhe.item.QualityGlint.refresh(stack);
 	}
 }

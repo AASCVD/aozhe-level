@@ -212,4 +212,19 @@ public class IceDemonEntity extends PathfinderMob implements Enemy {
 		}
 		return true;
 	}
+
+	@Override
+	protected net.minecraft.sounds.SoundEvent getHurtSound(net.minecraft.world.damagesource.DamageSource source) {
+		return net.minecraft.sounds.SoundEvents.WITHER_SKELETON_HURT;
+	}
+
+	@Override
+	protected net.minecraft.sounds.SoundEvent getDeathSound() {
+		return net.minecraft.sounds.SoundEvents.WITHER_SKELETON_DEATH;
+	}
+
+	@Override
+	protected net.minecraft.sounds.SoundEvent getAmbientSound() {
+		return net.minecraft.sounds.SoundEvents.WITHER_SKELETON_AMBIENT;
+	}
 }

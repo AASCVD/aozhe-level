@@ -132,6 +132,15 @@ public class WandItem extends Item {
 				}
 			}
 		}
+		// 无吟唱法术：右键立即在服务端结算（Toggle 类法术不进入拉弓/松开流程）
+		Identifier instantId = installed == null || installed.isEmpty() ? null : Identifier.tryParse(installed);
+		com.zeroday.aozhe.spell.Spell instantSpell = instantId == null ? null : SpellRegistry.get(instantId);
+		if (instantSpell != null && instantSpell.instantCast()) {
+			if (player instanceof ServerPlayer serverPlayer) {
+				SpellCastManager.castFromWandSlot(serverPlayer, stack);
+			}
+			return InteractionResult.SUCCESS;
+		}
 		// 原版拉弓式：开始使用物品（BOW 动画），松开时在 releaseUsing 中结算法术
 		player.startUsingItem(hand);
 		return InteractionResult.CONSUME;
@@ -227,37 +236,6 @@ public class WandItem extends Item {
 		}
 		if (data.hasManaCostReduction()) {
 			tooltip.accept(Component.translatable("tooltip.aozhe.wand.mana_cost", fmt(data.manaCostReductionPercent())));
-		}
-		if (!data.specialAttrs().isEmpty()) {
-			tooltip.accept(Component.literal("特殊词条：========").withStyle(ChatFormatting.RED));
-			for (WandSpecialAttr attr : data.specialAttrs()) {
-				Component name = Component.translatable(attr.translationKey());
-				if (WandSpecialAttr.NATURE_BLESSING.equals(attr.id())) {
-					Component line = Component.literal("").withStyle(ChatFormatting.GREEN)
-							.append(name.copy().withStyle(ChatFormatting.GREEN))
-							.append(Component.literal(" +" + fmt(attr.value()) + "% ").withStyle(ChatFormatting.GREEN))
-							.append(Component.translatable(attr.descriptionKey()).withStyle(ChatFormatting.DARK_GREEN));
-					tooltip.accept(line);
-				} else if (WandSpecialAttr.ICE_ICE_ICE.equals(attr.id())) {
-					// 冰冰冰：整行蓝色
-					Component line = Component.literal("").withStyle(ChatFormatting.AQUA)
-							.append(name.copy().withStyle(ChatFormatting.AQUA))
-							.append(Component.literal("：").withStyle(ChatFormatting.AQUA))
-							.append(Component.literal(" +" + fmt(attr.value()) + "% ").withStyle(ChatFormatting.AQUA))
-							.append(Component.translatable(attr.descriptionKey()).withStyle(ChatFormatting.AQUA));
-					tooltip.accept(line);
-				} else if (WandSpecialAttr.NEW_ATTRS.contains(attr.id())) {
-					Component line = name.copy().withStyle(ChatFormatting.AQUA)
-							.append(Component.literal(" +" + fmt(attr.value()) + "% ").withStyle(ChatFormatting.YELLOW))
-							.append(Component.translatable(attr.descriptionKey()).withStyle(ChatFormatting.GRAY));
-					tooltip.accept(line);
-				} else {
-					Component line = name.copy().withStyle(ChatFormatting.AQUA)
-							.append(Component.literal(" +" + fmt(attr.value()) + "%").withStyle(ChatFormatting.YELLOW));
-					tooltip.accept(line);
-				}
-			}
-			tooltip.accept(Component.literal("=========").withStyle(ChatFormatting.GREEN));
 		}
 		tooltip.accept(Component.literal("法术槽：=======").withStyle(ChatFormatting.AQUA));
 		int slots = data.slotCount();

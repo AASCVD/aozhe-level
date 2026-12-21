@@ -109,6 +109,12 @@ public final class NatureFeatureSelfCheck {
 		ItemStack sword = new ItemStack(AozheItems.NATURE_SWORD);
 		check(failures, total, sword.getMaxDamage() == 870, "nature sword durability should be 870");
 		check(failures, total, near(NatureSwordItem.NATURE_DAMAGE, 6.0) && near(NatureSwordItem.HEAL_CHANCE, 0.0005) && near(NatureSwordItem.HEAL_RATIO, 0.10), "nature sword 6 damage / 0.05% heal 10%");
+		var swordMods = sword.get(DataComponents.ATTRIBUTE_MODIFIERS);
+		double swordDamageMod = swordMods == null ? 0.0 : swordMods.compute(Attributes.ATTACK_DAMAGE, 0.0, EquipmentSlot.MAINHAND);
+		double swordSpeedMod = swordMods == null ? 0.0 : swordMods.compute(Attributes.ATTACK_SPEED, 0.0, EquipmentSlot.MAINHAND);
+		check(failures, total, near(swordDamageMod, 5.0) && near(1.0 + swordDamageMod, 6.0) && near(swordSpeedMod, -2.4),
+				"nature sword must set total vanilla ATTACK_DAMAGE to 6 (modifier +5 over player base 1) and keep vanilla sword attack speed (-2.4 -> 1.6/s), got modifier="
+						+ swordDamageMod + " speed=" + swordSpeedMod);
 		check(failures, total, AozheItems.NATURE_CORE != null, "nature core registered");
 
 		// 自然爆
@@ -150,7 +156,13 @@ public final class NatureFeatureSelfCheck {
 					&& near(ElementResistanceRegistry.modifyDamage(iceDemon, AozheElement.HELL, 10.0), 17.0), "ice demon effective fire 1.70x / hell 1.70x (fire does not counter ice in table)");
 			// 被攻击反击：首次受击生成 1 枚追踪绿球；2 秒冷却内再次受击不生成
 			NatureSpiritEntity reactive = new NatureSpiritEntity(AozheNatureEntities.NATURE_SPIRIT, level);
-			reactive.setPos(source.getPosition().x, source.getPosition().y, source.getPosition().z);
+			net.minecraft.world.phys.Vec3 reactivePos = source.getPosition();
+			if (source.getPlayer() == null) {
+				// 专用服务器控制台原点不一定是已加载区块；测试实体放在世界出生点（spawn chunks）。
+				net.minecraft.core.BlockPos spawn = level.getRespawnData().pos();
+				reactivePos = new net.minecraft.world.phys.Vec3(spawn.getX() + 0.5, spawn.getY() + 1.0, spawn.getZ() + 0.5);
+			}
+			reactive.setPos(reactivePos.x, reactivePos.y, reactivePos.z);
 			IceDemonEntity attacker = new IceDemonEntity(AozheIceDemonEntities.ICE_DEMON, level);
 			attacker.setPos(reactive.getX() + 3.0, reactive.getY(), reactive.getZ());
 			int before = NatureOrbManager.activeOrbCount();
@@ -165,6 +177,33 @@ public final class NatureFeatureSelfCheck {
 			}
 			NatureOrbManager.clearAll();
 			check(failures, total, firstHurt && afterFirst - before == 1 && orbIsNatureVfx, "hurt nature spirit should launch exactly one green orb VFX (before=" + before + " after=" + afterFirst + ")");
+			// 回归：自然爆小球爆炸命中自然精灵 → 精灵受击反击立刻生成新球，旧实现迭代 ORBS 时 add 触发 ConcurrentModificationException 导致服务端崩溃。
+			NatureOrbManager.clearAll();
+			net.minecraft.core.BlockPos spawnPos = level.getRespawnData().pos();
+			level.getChunkAt(spawnPos);
+			double sx = spawnPos.getX() + 0.5;
+			double sy = spawnPos.getY() + 1.0;
+			double sz = spawnPos.getZ() + 0.5;
+			NatureSpiritEntity burstTarget = new NatureSpiritEntity(AozheNatureEntities.NATURE_SPIRIT, level);
+			burstTarget.setPos(sx, sy, sz);
+			boolean burstTargetAdded = level.addFreshEntity(burstTarget);
+			net.minecraft.server.level.ServerPlayer fakeCaster = new net.minecraft.server.level.ServerPlayer(level.getServer(), level,
+					new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "aozhe_selftest"),
+					net.minecraft.server.level.ClientInformation.createDefault());
+			int orbsBeforeBurst = NatureOrbManager.activeOrbCount();
+			NatureOrbManager.spawnPlayerOrb(level, fakeCaster, new net.minecraft.world.phys.Vec3(sx - 0.5, sy + 0.5, sz),
+					new net.minecraft.world.phys.Vec3(1.0, 0.0, 0.0), 15.0, null);
+			RuntimeException burstError = null;
+			try {
+				NatureOrbManager.tick(level.getServer());
+			} catch (RuntimeException ex) {
+				burstError = ex;
+			}
+			int orbsAfterBurst = NatureOrbManager.activeOrbCount();
+			check(failures, total, burstError == null && burstTargetAdded && orbsBeforeBurst == 0 && orbsAfterBurst >= 1,
+					"nature burst hitting nature spirit must not crash when spirit counterattack spawns a new orb (error=" + burstError + " orbs=" + orbsAfterBurst + ")");
+			NatureOrbManager.clearAll();
+			burstTarget.discard();
 			check(failures, total, reactive.getMaxHealth() == 60.0F, "instantiated nature spirit max health should be 60");
 			// 目标判定：玩家法术不再要求 Enemy；中立自然精灵可被自动索敌与范围法术命中
 			com.zeroday.aozhe.spell.SpellTargeting.isPlayerSpellTarget(source.getPlayer() == null ? null : source.getPlayer().getUUID(), reactive);

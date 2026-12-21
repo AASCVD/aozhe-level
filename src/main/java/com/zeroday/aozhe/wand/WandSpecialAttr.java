@@ -5,6 +5,10 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -52,18 +56,108 @@ public record WandSpecialAttr(String id, double value) {
 	public static final double NATURE_BLESSING_BASE = 20.0;
 	public static final double NATURE_BLESSING_FIRE_HELL_MULTIPLIER = 0.5;
 
-	/** 新法杖随机池（23 条）。 */
-	public static final String[] POOL = {
+	// ---- 扩展词条（177 条，分12个数值族；同类只取最高阶生效，单族有上限，防止200条叠加超模） ----
+	public static final String EXT_PREFIX = "xa_";
+	public static final String FAM_DMG = "dmg";
+	public static final String FAM_HEAL = "heal";
+	public static final String FAM_DURATION = "duration";
+	public static final String FAM_AREA = "area";
+	public static final String FAM_CD = "cd";
+	public static final String FAM_MANA = "mana";
+	public static final String FAM_CHARGE = "charge";
+	public static final String FAM_SWIFT = "swift";
+	public static final String FAM_LOWHP = "lowhp";
+	public static final String FAM_HIGHP = "highhp";
+	public static final String FAM_KILLMANA = "killmana";
+	public static final String FAM_LOWMANA = "lowmana";
+	public static final String[] EXT_FAMILIES = {
+			FAM_DMG, FAM_HEAL, FAM_DURATION, FAM_AREA, FAM_CD, FAM_MANA,
+			FAM_CHARGE, FAM_SWIFT, FAM_LOWHP, FAM_HIGHP, FAM_KILLMANA, FAM_LOWMANA
+	};
+	/** 每阶数值（百分比或回蓝百分比）。 */
+	private static final double[] EXT_RATES = {0.5, 0.5, 0.6, 0.5, 0.4, 0.5, 0.7, 0.8, 0.6, 0.5, 0.08, 0.6};
+	/** 单族叠加上限（按最高阶取值，不超过该上限）。 */
+	public static final double[] EXT_CAPS = {7.5, 7.5, 9.0, 7.5, 6.0, 7.5, 10.5, 12.0, 9.0, 7.5, 1.2, 7.2};
+	private static final int[] EXT_TIERS = {15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 12};
+
+	private static final String[] BASE_POOL = {
 			ROAR, BLOOD_PACT, ELEMENT_ROTATION, CHARGED_ROAR, GLIMMER_FOCUS, XP_CHANT, QUICK_COMBO, ELEMENT_MARK,
 			LOW_COST_ECHO, STEADY_CAST, LIGHT_RUNE, SAVE_GLIMMER, MANA_TUNE, KILL_MANA, HIT_MANA, CD_SHRINK,
 			SWIFT_PROJECTILE, KNOCKBACK, DURATION_EXTEND, HEAL_INCREASE, CHARGE_SPEED, XP_GAIN, FALL_GUARD
 	};
 
-	public static final Set<String> NEW_ATTRS = Set.of(
-			ROAR, BLOOD_PACT, ELEMENT_ROTATION, CHARGED_ROAR, GLIMMER_FOCUS, XP_CHANT, QUICK_COMBO, ELEMENT_MARK,
-			LOW_COST_ECHO, STEADY_CAST, LIGHT_RUNE, SAVE_GLIMMER, MANA_TUNE, KILL_MANA, HIT_MANA, CD_SHRINK,
-			SWIFT_PROJECTILE, KNOCKBACK, DURATION_EXTEND, HEAL_INCREASE, CHARGE_SPEED, XP_GAIN, FALL_GUARD, ICE_ICE_ICE, NATURE_BLESSING
-	);
+	/** 新法杖随机池（原23条 + 扩展177条 = 200条）。 */
+	public static final String[] POOL = buildPool();
+	public static final int BASE_COUNT = BASE_POOL.length;
+	public static final int EXTENDED_COUNT = 177;
+	public static final int TOTAL_COUNT = 200;
+
+	public static final Set<String> NEW_ATTRS = buildNewAttrs();
+
+	private static String[] buildPool() {
+		List<String> list = new ArrayList<>();
+		Collections.addAll(list, BASE_POOL);
+		for (int f = 0; f < EXT_FAMILIES.length; f++) {
+			for (int tier = 1; tier <= EXT_TIERS[f]; tier++) {
+				list.add(EXT_PREFIX + EXT_FAMILIES[f] + "_" + tier);
+			}
+		}
+		return list.toArray(new String[0]);
+	}
+
+	private static Set<String> buildNewAttrs() {
+		LinkedHashSet<String> set = new LinkedHashSet<>(java.util.Arrays.asList(POOL));
+		set.add(ICE_ICE_ICE);
+		set.add(NATURE_BLESSING);
+		return Collections.unmodifiableSet(set);
+	}
+
+	public static boolean isExtended(String id) {
+		return id != null && id.startsWith(EXT_PREFIX);
+	}
+
+	public static int extendedFamilyIndex(String id) {
+		if (!isExtended(id)) {
+			return -1;
+		}
+		int cut = id.lastIndexOf('_');
+		if (cut <= EXT_PREFIX.length()) {
+			return -1;
+		}
+		String family = id.substring(EXT_PREFIX.length(), cut);
+		for (int i = 0; i < EXT_FAMILIES.length; i++) {
+			if (EXT_FAMILIES[i].equals(family)) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	public static int extendedTier(String id) {
+		int idx = extendedFamilyIndex(id);
+		if (idx < 0) {
+			return 0;
+		}
+		try {
+			return Math.max(1, Math.min(EXT_TIERS[idx], Integer.parseInt(id.substring(id.lastIndexOf('_') + 1))));
+		} catch (NumberFormatException e) {
+			return 0;
+		}
+	}
+
+	public static String extendedTierRoman(int tier) {
+		String[] roman = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV"};
+		return roman[Math.max(1, Math.min(15, tier)) - 1];
+	}
+
+	public static double extendedFamilyCap(String family) {
+		for (int i = 0; i < EXT_FAMILIES.length; i++) {
+			if (EXT_FAMILIES[i].equals(family)) {
+				return EXT_CAPS[i];
+			}
+		}
+		return 0.0;
+	}
 
 	public static final Codec<WandSpecialAttr> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.STRING.fieldOf("id").forGetter(WandSpecialAttr::id),
@@ -104,7 +198,11 @@ public record WandSpecialAttr(String id, double value) {
 			case FALL_GUARD -> 5.0;
 			case ICE_ICE_ICE -> 30.0;
 			case NATURE_BLESSING -> 20.0;
-			default -> 1.0;
+			default -> {
+				int idx = extendedFamilyIndex(id);
+				int tier = extendedTier(id);
+				yield idx >= 0 && tier > 0 ? EXT_RATES[idx] * tier : 0.0;
+			}
 		};
 	}
 

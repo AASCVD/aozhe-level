@@ -134,6 +134,31 @@ public final class WandService {
 		return stack;
 	}
 
+	/**
+	 * 测试命令专用“特殊法杖”：创世法杖底材、Lv.700、传奇(TRANSCENDENT)品质、10/10法术槽、
+	 * 法术强度与法力消耗降低基础属性齐全（Lv.700均已达到70%/60%上限）、全部23条新版特殊属性。
+	 */
+	public static ItemStack createTestWand() {
+		ItemStack stack = new ItemStack(AozheWands.get(20));
+		List<WandSpecialAttr> attrs = new ArrayList<>();
+		for (String id : WandSpecialAttr.POOL) {
+			attrs.add(new WandSpecialAttr(id, WandSpecialAttr.defaultValue(id)));
+		}
+		List<String> spells = new ArrayList<>();
+		for (com.zeroday.aozhe.spell.Spell spell : com.zeroday.aozhe.spell.SpellRegistry.all()) {
+			if (spells.size() >= WandData.SLOT_CAP) {
+				break;
+			}
+			spells.add(spell.id().toString());
+		}
+		WandData data = new WandData(WandQuality.TRANSCENDENT.ordinal(), 700, true, WandData.SPELL_POWER_BASE,
+				true, WandData.MANA_COST_BASE, attrs, spells);
+		WandComponents.set(stack, data);
+		stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+				net.minecraft.network.chat.Component.literal("特殊法杖").withStyle(net.minecraft.ChatFormatting.GOLD));
+		return stack;
+	}
+
 	/** 极冰法杖：任意品质均自带“冰冰冰”特殊词条，并默认装配专属法术落冰（槽位 0）。 */
 	public static WandData defaultIceWandData() {
 		WandData base = WandRoller.roll(net.minecraft.util.RandomSource.create(1L), WandQuality.COMMON);

@@ -122,15 +122,25 @@ public final class NatureOrbManager {
 		if (ORBS.isEmpty()) {
 			return;
 		}
-		Iterator<Orb> iterator = ORBS.iterator();
-		while (iterator.hasNext()) {
-			Orb orb = iterator.next();
+		// 快照迭代：爆炸伤害自然精灵时，其受击反击会立刻 spawnSpiritOrb → ORBS.add(...)；
+		// 若直接迭代 ORBS 并 remove 会触发 ConcurrentModificationException 导致服务端崩溃。
+		for (Orb orb : new ArrayList<>(ORBS)) {
+			if (!ORBS.contains(orb)) {
+				continue;
+			}
 			if (orb.level.getServer() != server) {
 				continue;
 			}
-			if (!tickOrb(orb)) {
+			try {
+				if (!tickOrb(orb)) {
+					remove(orb);
+					ORBS.remove(orb);
+				}
+			} catch (RuntimeException ex) {
+				// 单个法球异常不得拖垮整个服务端 tick。
 				remove(orb);
-				iterator.remove();
+				ORBS.remove(orb);
+				com.zeroday.aozhe.AozheMod.LOGGER.error("Nature orb tick failed; orb discarded", ex);
 			}
 		}
 	}
@@ -156,6 +166,15 @@ public final class NatureOrbManager {
 			}
 		}
 		Vec3 next = orb.pos.add(orb.dir.scale(orb.speed));
+		// 公会保护罩：玩家自然爆法球从罩外进入非己方公会领地时在边界被截停，按法球真实伤害扣护盾，不再穿透。
+		if (orb.fromPlayer && orb.caster != null) {
+			com.zeroday.aozhe.guild.GuildManager.ShieldBlock block =
+					com.zeroday.aozhe.guild.GuildManager.interceptProjectile(orb.level, orb.ownerUuid, orb.caster, orb.pos, next, orb.damage);
+			if (block != null) {
+				playShieldBlockBurst(orb, block.point());
+				return false;
+			}
+		}
 		BlockPos blockPos = BlockPos.containing(next);
 		if (!orb.level.getBlockState(blockPos).isAir() && !orb.level.getBlockState(blockPos).canBeReplaced()) {
 			explode(orb, orb.pos);
@@ -224,6 +243,19 @@ public final class NatureOrbManager {
 		orb.level.addFreshEntity(burst);
 		orb.level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 0.75F, 1.45F);
 		orb.level.playSound(null, at.x, at.y, at.z, SoundEvents.SPLASH_POTION_BREAK, SoundSource.PLAYERS, 0.55F, 1.35F);
+	}
+
+	/** 法球被保护罩挡住：只在边界播放爆裂视觉/音效，不结算任何目标伤害。 */
+	private static void playShieldBlockBurst(Orb orb, Vec3 at) {
+		if (orb.vfx != null && !orb.vfx.isRemoved()) {
+			orb.vfx.discard();
+		}
+		SpellVfxEntity burst = new SpellVfxEntity(SpellVfxEntities.NATURE_ORB_VFX, orb.level);
+		burst.setVfxStyle(1);
+		burst.setPos(at.x, at.y, at.z);
+		orb.level.addFreshEntity(burst);
+		orb.level.playSound(null, at.x, at.y, at.z, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.9F, 0.72F);
+		orb.level.playSound(null, at.x, at.y, at.z, SoundEvents.SPLASH_POTION_BREAK, SoundSource.PLAYERS, 0.5F, 1.35F);
 	}
 
 	private static void remove(Orb orb) {

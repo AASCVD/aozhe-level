@@ -3,12 +3,14 @@
 A Minecraft **26.3 Fabric** RPG, elemental magic, nature adventure and guild mod.  
 Author: **Zero-Day** · License: **MIT**
 
-> 当前版本：`0.2.0`（源码与发布包同步）
+> 当前版本：`0.4.36`（本地开发版，尚未同步到平台或 GitHub）
 
 ## Features
 
 - **Level & attributes** — Level/EXP curve, free attribute points (health, strength, move speed, mana, spell damage), mob levels scaling with distance from world origin, mining/kill/PvP experience.
-- **Wands & spells** — 22 wands and 24 spells with quality tiers, skill books, spell slots, Altar, Focus Table (wand upgrade) and Arcanum Table (spell upgrade). Includes Extreme Ice Wand, Falling Ice, Holy Cannon, Holy Blessing and Nature Burst.
+- **Wands & spells** — 22 wands and 25 spells with quality tiers, skill books, spell slots, Altar, Focus Table (wand upgrade) and Arcanum Table (spell upgrade). Includes Extreme Ice Wand, Falling Ice, Holy Cannon, Holy Blessing, Nature Burst and Arcane Flight.
+- **Fine · Arcane Flight** — No chant, no upfront mana cost, no cooldown. Toggle flight on cast; flying drains 20 mana/s, +20/s after 5 minutes, +20/s after 10 minutes and an extra 2% of maximum mana per second after 15 minutes. Landing or not flying drains nothing; casting again turns it off; flight ends automatically when mana is insufficient or on death. Cannot be upgraded; automatically learned at Aozhe level 15 and never carried by monsters.
+- **Arcane Wand Repairer** — A placeable arcane station block with a built-in light level. Right-click the placed block to open its repair UI, insert a wand and Aether Stones (秘石); each Aether Stone restores 50 durability, and one click automatically uses exactly the stones needed for as much repair as the inserted stack allows. Full-durability wands consume nothing; closing the UI returns both station slots to the player. Crafted shapelessly from Iron Ingot + Aether Stone ×2 + Fracture Stone.
 - **Element system** — 15 built-in elements (Nature, Ice, Fire, Water, Shadow, Light, Poison, Corruption, Death, Hell, Heaven, Lightning, Metal, Earth, Wind) with resistances and a complete opposition chart: counters deal x1.5, countered elements deal x0.75, neutral x1.0. The in-game Aozhe Guide includes a live element chart page.
 - **Nature Spirit** — Neutral 3D emerald orb mob (60 HP; Nature +90%, Ice -30%, Fire/Hell -80%). Retaliates with a homing green orb on a 2s cooldown. Rarely spawns in non-cold Overworld biomes and has a spawn egg. Drops Nature Core, Nature Staff, Green Radiance armor pieces and Nature Sword.
 - **Nature gear & spells** — Nature Core (required to upgrade Nature spells), Nature Staff (all qualities: Nature's Blessing, +20% base Nature power, Fire/Hell spell damage -50%, pre-installed Nature Burst), Nature Sword (870 durability, 6 Nature damage per hit, 0.05% chance to heal 10% max HP), Green Radiance four-piece armor set (4 armor total; 940/1200/955/850 durability; boosts Nature's Blessing by 5/6/2/2 points; full set gives Nature's Power +10%).
@@ -52,7 +54,7 @@ export JAVA_HOME=/path/to/jdk-25
 ./gradlew build
 ```
 
-Output: `build/libs/aozhe-0.2.0.jar`.
+Output: `build/libs/aozhe-0.4.36.jar`.
 
 Development server/client:
 

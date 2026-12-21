@@ -7,11 +7,13 @@ import com.zeroday.aozhe.element.ElementResistanceRegistry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ToolMaterial;
@@ -37,22 +39,18 @@ public final class NatureSwordItem extends Item {
 		super(properties);
 	}
 
-	/** 物品属性：剑类（可横扫/附魔台/耐久消耗），基础物理仅保留徒手 1 点；自然元素伤害在命中时结算。 */
+	/**
+	 * 物品属性：攻击力直接设为 6 点自然元素伤害（ATTACK_DAMAGE 修饰符 +5，玩家基础 1 → 总攻击力 6），
+	 * 因此天生吃力量效果、攻击力属性、攻击速度蓄力、暴击与横扫；命中时整次攻击力按目标自然抗性/元素克制缩放。
+	 */
 	public static Properties createProperties(ResourceKey<Item> key) {
-		return new Item.Properties().setId(key).sword(MATERIAL, 0.0F, -2.4F);
+		return new Item.Properties().setId(key).sword(MATERIAL, (float) (NATURE_DAMAGE - 1.0), -2.4F);
 	}
 
-	@Override
-	public void hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-		super.hurtEnemy(stack, target, attacker);
-		if (!(attacker.level() instanceof ServerLevel level)) {
+	/** 自然之剑实际命中造成伤害后触发回血判定（由 ServerLivingEntityEvents.AFTER_DAMAGE 调用，不参与伤害结算）。 */
+	public static void rollHealOnHit(ServerPlayer attacker) {
+		if (attacker == null) {
 			return;
-		}
-		if (target.isAlive() && target != attacker) {
-			double scaled = ElementResistanceRegistry.modifyDamage(target, AozheElement.NATURE, NATURE_DAMAGE);
-			if (scaled > 0.0) {
-				target.hurtServer(level, level.damageSources().indirectMagic(attacker, attacker), (float) scaled);
-			}
 		}
 		if (attacker.getRandom().nextDouble() < HEAL_CHANCE) {
 			float heal = Math.max(1.0F, attacker.getMaxHealth() * (float) HEAL_RATIO);

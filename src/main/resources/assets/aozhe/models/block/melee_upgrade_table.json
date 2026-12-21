@@ -1,0 +1,12 @@
+{
+	"parent": "minecraft:block/cube",
+	"textures": {
+		"down": "aozhe:block/melee_upgrade_table_bottom",
+		"up": "aozhe:block/melee_upgrade_table_top",
+		"north": "aozhe:block/melee_upgrade_table_front",
+		"west": "aozhe:block/melee_upgrade_table_front",
+		"south": "aozhe:block/melee_upgrade_table_side",
+		"east": "aozhe:block/melee_upgrade_table_side",
+		"particle": "aozhe:block/melee_upgrade_table_front"
+	}
+}

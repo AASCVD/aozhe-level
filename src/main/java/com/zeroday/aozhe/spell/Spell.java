@@ -18,6 +18,16 @@ public interface Spell {
 
 	void execute(SpellCastContext context);
 
+	/** 无吟唱法术在右键/G 界面点击时立即结算，不进入拉弓吟唱队列。 */
+	default boolean instantCast() {
+		return baseChantTicks() <= 0.0;
+	}
+
+	/** 是否可被强化怪物随机装配或作为怪物技能书掉落。专属奖励法术返回 false。 */
+	default boolean canBeMobCarried() {
+		return true;
+	}
+
 	/** 该法术可拥有的最高技能书品质：现有法术（复春/剑刃）只有普通品质。 */
 	default WandQuality maxQuality() {
 		return WandQuality.COMMON;

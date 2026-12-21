@@ -52,6 +52,7 @@ public final class SpellRegistry {
 		register(new HolyCannonSpell());
 		register(new HolyBlessingSpell());
 		register(new NatureBurstSpell());
+		register(new ArcaneFlightSpell());
 	}
 
 	public static Component displayName(String spellId) {

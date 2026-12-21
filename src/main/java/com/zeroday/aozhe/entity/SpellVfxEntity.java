@@ -246,6 +246,7 @@ public class SpellVfxEntity extends Entity {
 			}
 			Vec3 dir = getLookAngle();
 			double speed = 1.0 * Math.max(0.1, speedMultiplier);
+			Vec3 prevPos = position();
 			setPos(getX() + dir.x * speed, getY() + dir.y * speed, getZ() + dir.z * speed);
 			double radius = 0.8;
 			AABB box = new AABB(getX() - radius, getY() - radius, getZ() - radius, getX() + radius, getY() + radius, getZ() + radius);
@@ -258,6 +259,9 @@ public class SpellVfxEntity extends Entity {
 			}
 			final LivingEntity finalOwnerLiving = ownerLiving;
 			ServerPlayer ownerPlayer = finalOwnerLiving instanceof ServerPlayer sp ? sp : null;
+			if (blockedByGuildShield(serverLevel, finalOwnerLiving, prevPos, position(), damage)) {
+				return;
+			}
 			LivingEntity best = null;
 			double bestDist = Double.MAX_VALUE;
 			for (Entity target : targets) {
@@ -321,6 +325,7 @@ public class SpellVfxEntity extends Entity {
 			}
 			Vec3 dir = getLookAngle();
 			double speed = 1.2 * Math.max(0.1, speedMultiplier);
+			Vec3 prevPos = position();
 			setPos(getX() + dir.x * speed, getY() + dir.y * speed, getZ() + dir.z * speed);
 			double radius = 1.0;
 			AABB box = new AABB(getX() - radius, getY() - radius, getZ() - radius, getX() + radius, getY() + radius, getZ() + radius);
@@ -333,6 +338,9 @@ public class SpellVfxEntity extends Entity {
 			}
 			final LivingEntity finalOwnerLiving = ownerLiving;
 			ServerPlayer ownerPlayer = finalOwnerLiving instanceof ServerPlayer sp ? sp : null;
+			if (blockedByGuildShield(serverLevel, finalOwnerLiving, prevPos, position(), damage)) {
+				return;
+			}
 			LivingEntity best = null;
 			double bestDist = Double.MAX_VALUE;
 			for (Entity target : targets) {
@@ -486,6 +494,7 @@ public class SpellVfxEntity extends Entity {
 			Vec3 dir = getLookAngle();
 			// 服务端权威推进实体；客户端粒子/拖尾直接以该实体当前位置为原点渲染，随实体一起移动
 			double speed = 1.2 * Math.max(0.1, speedMultiplier);
+			Vec3 prevPos = position();
 			setPos(getX() + dir.x * speed, getY() + dir.y * speed, getZ() + dir.z * speed);
 			double radius = 0.9 * (castRuntime != null ? castRuntime.areaMultiplier() : 1.0);
 			AABB box = new AABB(getX() - radius, getY() - radius, getZ() - radius, getX() + radius, getY() + radius, getZ() + radius);
@@ -498,6 +507,9 @@ public class SpellVfxEntity extends Entity {
 			}
 			final LivingEntity finalOwnerLiving = ownerLiving;
 			ServerPlayer ownerPlayer = finalOwnerLiving instanceof ServerPlayer sp ? sp : null;
+			if (blockedByGuildShield(serverLevel, finalOwnerLiving, prevPos, position(), damage)) {
+				return;
+			}
 			for (Entity target : targets) {
 				if ((owner != null && target.getUUID().equals(owner)) || !hitTargets.add(target.getUUID())) {
 					continue;
@@ -526,6 +538,21 @@ public class SpellVfxEntity extends Entity {
 				}
 			}
 		}
+	}
+
+	/** 公会保护罩拦截：飞行物分段从罩外进入罩内时在边界截停，扣真实伤害并播放护盾格挡特效。 */
+	private boolean blockedByGuildShield(ServerLevel level, LivingEntity ownerLiving, Vec3 from, Vec3 to, double rawDamage) {
+		UUID ownerId = owner != null ? owner : (ownerLiving != null ? ownerLiving.getUUID() : null);
+		com.zeroday.aozhe.guild.GuildManager.ShieldBlock block =
+				com.zeroday.aozhe.guild.GuildManager.interceptProjectile(level, ownerId, ownerLiving, from, to, rawDamage);
+		if (block == null) {
+			return false;
+		}
+		SpellVisuals.bladeHit(level, block.point());
+		level.playSound(null, block.point().x, block.point().y, block.point().z,
+				net.minecraft.sounds.SoundEvents.SHIELD_BLOCK, net.minecraft.sounds.SoundSource.PLAYERS, 0.95F, 0.72F);
+		discard();
+		return true;
 	}
 
 	/** 落冰砸地结算：半径 2.5 格内有效目标，每目标受到 固定伤害 + 目标最大生命×百分比，再乘冰元素抗性。 */

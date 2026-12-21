@@ -13,22 +13,35 @@ public final class WandSelection {
 	private WandSelection() {
 	}
 
+	/** 将槽位下标规范到 0..slotCount-1（负值按循环处理，避免旧会话/越界值破坏取模结果）。 */
+	public static int normalizeSlot(int slot, int slotCount) {
+		int max = Math.max(1, slotCount);
+		return Math.floorMod(slot, max);
+	}
+
+	/** 从 current 循环移动 delta 格后的目标槽位（纯计算，客户端/服务端/自检共用同一规则）。 */
+	public static int nextSlot(int current, int delta, int slotCount) {
+		int max = Math.max(1, slotCount);
+		return normalizeSlot(normalizeSlot(current, max) + delta, max);
+	}
+
 	public static int get(ServerPlayer player, int slotCount) {
 		int max = Math.max(1, slotCount);
-		int value = SELECTED.getOrDefault(player.getUUID(), 0);
-		if (value < 0 || value >= max) {
-			value = 0;
-			SELECTED.put(player.getUUID(), 0);
+		int raw = SELECTED.getOrDefault(player.getUUID(), 0);
+		int value = normalizeSlot(raw, max);
+		if (value != raw) {
+			SELECTED.put(player.getUUID(), value);
 		}
 		return value;
 	}
 
+	public static int getRawSlot(ServerPlayer player) {
+		return Math.max(0, SELECTED.getOrDefault(player.getUUID(), 0));
+	}
+
 	public static int cycle(ServerPlayer player, int delta, int slotCount) {
 		int max = Math.max(1, slotCount);
-		int value = (get(player, max) + delta) % max;
-		if (value < 0) {
-			value += max;
-		}
+		int value = nextSlot(get(player, max), delta, max);
 		SELECTED.put(player.getUUID(), value);
 		return value;
 	}

@@ -87,7 +87,7 @@ public final class SpellCastManager {
 			player.sendSystemMessage(Component.translatable("message.aozhe.spell.unknown"));
 			return;
 		}
-		startCast(player, spellId, data, true);
+		startCast(player, spellId, data, true, stack);
 	}
 
 	/** G 键法术界面：选择技能释放，需主手拿法杖，不吃法术槽加成。 */
@@ -108,52 +108,60 @@ public final class SpellCastManager {
 			player.sendSystemMessage(Component.translatable("message.aozhe.spell.must_in_slot"));
 			return;
 		}
-		startCast(player, spellId, data, true);
+		startCast(player, spellId, data, true, stack);
 	}
 
-	private static void startCast(ServerPlayer player, Identifier spellId, WandData data, boolean slotBonus) {
+	private static boolean startCast(ServerPlayer player, Identifier spellId, WandData data, boolean slotBonus, ItemStack sourceStack) {
 		if (FlashTrapManager.isBlinded(player)) {
 			player.sendSystemMessage(Component.translatable("message.aozhe.spell.flash_blinded"), true);
-			return;
+			return false;
 		}
 		Spell spell = SpellRegistry.get(spellId);
 		if (spell == null) {
 			player.sendSystemMessage(Component.translatable("message.aozhe.spell.unknown"));
-			return;
+			return false;
 		}
 		if (!requireLearned(player, spellId)) {
-			return;
+			return false;
 		}
 		if (!canUseWand(player, data)) {
-			return;
+			return false;
 		}
 		MinecraftServer server = player.level().getServer();
 		long now = server.getTickCount();
 		if (ACTIVE.containsKey(player.getUUID())) {
 			player.sendSystemMessage(Component.translatable("message.aozhe.spell.already_chanting"));
-			return;
+			return false;
 		}
 		Long cooldownEnd = cooldownEnd(player.getUUID(), spellId);
 		if (cooldownEnd != null && now < cooldownEnd) {
 			player.sendSystemMessage(Component.translatable("message.aozhe.spell.cooldown",
 					WandServiceFmt.fmt((cooldownEnd - now) / 20.0)), true);
 			notifyCooldown(player, spellId, cooldownEnd - now);
-			return;
+			return false;
 		}
 		double totalSpellPower = totalSpellPower(data);
 		double cost = spellCost(player, spell, data, slotBonus);
-		long chantTicks = requiredChantTicksFor(spell, data, slotBonus, player);
+		boolean instant = spell.instantCast();
+		long chantTicks = instant ? 0L : requiredChantTicksFor(spell, data, slotBonus, player);
 
 		if (!AozheLevelService.consumeMana(player, cost)) {
 			player.sendSystemMessage(Component.translatable("message.aozhe.spell.no_mana", WandServiceFmt.fmt(cost)), true);
-			return;
+			return false;
 		}
-		int heldTicks = Math.max(30, (int) chantTicks);
+		int heldTicks = instant ? 0 : Math.max(30, (int) chantTicks);
 		CastRuntime runtime = SpecialAttrEngine.prepareCast(player, spell, data, heldTicks, slotBonus);
+		if (instant) {
+			// 无吟唱法术：点击即结算，不进入拉弓吟唱状态；无冷却法术不写入冷却表。
+			finishSpell(player, spellId, data.level(), totalSpellPower, data.special(WandSpecialAttr.HEAL),
+					data.special(WandSpecialAttr.BLADE), runtime);
+			damageWandOnCast(player, sourceStack);
+			return true;
+		}
 		long cooldownTicks = Math.max(1L, Math.round(cooldownTicks(spell, data) * runtime.cooldownMultiplier()));
 		ACTIVE.put(player.getUUID(), new ActiveCast(player.getUUID(), spellId, now + chantTicks, data.level(),
 				totalSpellPower, data.special(WandSpecialAttr.HEAL), data.special(WandSpecialAttr.BLADE), runtime));
-		COOLDOWNS.computeIfAbsent(player.getUUID(), key -> new HashMap<>()).put(spellId, now + cooldownTicks);
+		putCooldown(player, spellId, now + cooldownTicks);
 		notifyCooldown(player, spellId, cooldownTicks);
 		// 服务端真正进入物品使用状态，原版会自动把 BOW 拉弓姿态同步给所有客户端
 		UI_CHANTING.add(player.getUUID());
@@ -165,6 +173,7 @@ public final class SpellCastManager {
 				new com.zeroday.aozhe.network.WandPayloads.ChantStart(spellId, (int) Math.min(Integer.MAX_VALUE, chantTicks)));
 		player.sendSystemMessage(Component.translatable("message.aozhe.spell.chant.start",
 				SpellRegistry.displayName(spellId), WandServiceFmt.fmt(cost), WandServiceFmt.fmt(chantTicks / 20.0)));
+		return true;
 	}
 
 	public static double totalSpellPower(WandData data) {
@@ -175,6 +184,7 @@ public final class SpellCastManager {
 	public static long requiredChantTicks(Spell spell, WandData data, boolean slotBonus) {
 		double speedMultiplier = 1.0 + clamp(data.special(WandSpecialAttr.CAST_SPEED), 0.0, 200.0) / 100.0;
 		speedMultiplier *= 1.0 + clamp(data.special(WandSpecialAttr.CHARGE_SPEED), 0.0, 200.0) / 100.0;
+		speedMultiplier *= 1.0 + SpecialAttrEngine.extendedValue(data, WandSpecialAttr.FAM_CHARGE) / 100.0;
 		if (slotBonus) {
 			speedMultiplier *= 1.20;
 		}
@@ -268,7 +278,7 @@ public final class SpellCastManager {
 		}
 		CastRuntime runtime = SpecialAttrEngine.prepareCast(player, spell, data, ticksUsed, true);
 		long cooldownTicks = Math.max(1L, Math.round(cooldownTicks(spell, data) * runtime.cooldownMultiplier()));
-		COOLDOWNS.computeIfAbsent(player.getUUID(), key -> new HashMap<>()).put(spellId, now + cooldownTicks);
+		putCooldown(player, spellId, now + cooldownTicks);
 		notifyCooldown(player, spellId, cooldownTicks);
 		finishSpell(player, spellId, data.level(), totalSpellPower(data), data.special(WandSpecialAttr.HEAL), data.special(WandSpecialAttr.BLADE), runtime);
 		damageWandOnCast(player, stack);
@@ -311,7 +321,6 @@ public final class SpellCastManager {
 			return;
 		}
 		try {
-			com.zeroday.aozhe.guild.GuildManager.onSpellCast(player, spellId, runtime);
 			spell.execute(new SpellCastContext(player, wandLevel, spellPowerPercent, healBonus, bladeBonus, runtime));
 		} catch (RuntimeException ex) {
 			AozheMod.LOGGER.error("Spell {} execution failed: {}", spellId, ex.toString());
@@ -334,6 +343,14 @@ public final class SpellCastManager {
 	/** 服务端每 tick 调用：推进 G 界面自动吟唱队列（剑刃由实体自身 tick 推进）。 */
 	public static void tick(MinecraftServer server) {
 		long now = server.getTickCount();
+		if (now % 20L == 0L && !COOLDOWNS.isEmpty()) {
+			for (UUID playerId : new ArrayList<>(COOLDOWNS.keySet())) {
+				ServerPlayer online = server.getPlayerList().getPlayer(playerId);
+				if (online != null) {
+					persistCooldowns(online);
+				}
+			}
+		}
 		if (!ACTIVE.isEmpty()) {
 			Iterator<Map.Entry<UUID, ActiveCast>> iterator = ACTIVE.entrySet().iterator();
 			while (iterator.hasNext()) {
@@ -374,6 +391,63 @@ public final class SpellCastManager {
 		return map == null ? null : map.get(spellId);
 	}
 
+	private static void putCooldown(ServerPlayer player, Identifier spellId, long endTick) {
+		COOLDOWNS.computeIfAbsent(player.getUUID(), key -> new HashMap<>()).put(spellId, endTick);
+		persistCooldowns(player);
+	}
+
+	/** 把当前生效冷却的剩余 tick 写入玩家持久数据（离线保留，重进后按剩余 tick 继续计时）。 */
+	public static void persistCooldowns(ServerPlayer player) {
+		if (player == null) {
+			return;
+		}
+		com.zeroday.aozhe.AozhePlayerData data = AozheLevelService.data(player);
+		data.spellCooldowns.clear();
+		Map<Identifier, Long> map = COOLDOWNS.get(player.getUUID());
+		if (map != null && !map.isEmpty() && player.level().getServer() != null) {
+			long now = player.level().getServer().getTickCount();
+			Iterator<Map.Entry<Identifier, Long>> iterator = map.entrySet().iterator();
+			while (iterator.hasNext()) {
+				Map.Entry<Identifier, Long> entry = iterator.next();
+				Long end = entry.getValue();
+				long remaining = end == null ? 0L : end - now;
+				if (remaining <= 0L) {
+					iterator.remove();
+				} else {
+					data.spellCooldowns.put(entry.getKey().toString(), remaining);
+				}
+			}
+		}
+		com.zeroday.aozhe.AozheAttachments.setData(player, data);
+	}
+
+	/** 进入世界时从玩家持久数据恢复冷却：离线期间暂停计时，恢复后以当前服务端 tick 重新建立到期点。 */
+	public static void restoreCooldowns(ServerPlayer player) {
+		if (player == null || player.level().getServer() == null) {
+			return;
+		}
+		long now = player.level().getServer().getTickCount();
+		com.zeroday.aozhe.AozhePlayerData data = AozheLevelService.data(player);
+		Map<Identifier, Long> restored = new HashMap<>();
+		for (Map.Entry<String, Long> entry : data.spellCooldowns.entrySet()) {
+			if (entry.getKey() == null || entry.getKey().isBlank() || entry.getValue() == null || entry.getValue() <= 0L) {
+				continue;
+			}
+			Identifier id = Identifier.tryParse(entry.getKey());
+			if (id == null || SpellRegistry.get(id) == null) {
+				continue;
+			}
+			long remaining = entry.getValue();
+			long endTick = remaining > Long.MAX_VALUE - now ? Long.MAX_VALUE : now + remaining;
+			restored.put(id, endTick);
+		}
+		if (restored.isEmpty()) {
+			COOLDOWNS.remove(player.getUUID());
+		} else {
+			COOLDOWNS.put(player.getUUID(), restored);
+		}
+	}
+
 	/** 法术必须通过学习对应技能书后才能使用。 */
 	private static boolean requireLearned(ServerPlayer player, Identifier spellId) {
 		if (!AozheLevelService.hasLearnedSpell(player, spellId.toString())) {
@@ -394,7 +468,7 @@ public final class SpellCastManager {
 	}
 
 	public static void setCooldown(ServerPlayer player, Identifier spellId, long endTick) {
-		COOLDOWNS.computeIfAbsent(player.getUUID(), key -> new HashMap<>()).put(spellId, endTick);
+		putCooldown(player, spellId, endTick);
 	}
 
 	/** 强制打断玩家当前吟唱/引导（傻瓜蛋白屏等），不结算法术效果。 */
@@ -444,6 +518,7 @@ public final class SpellCastManager {
 		for (Map.Entry<Identifier, Long> entry : map.entrySet()) {
 			notifyCooldown(player, entry.getKey(), entry.getValue() - now);
 		}
+		persistCooldowns(player);
 	}
 
 	/** 服务端拒绝本次右键使用时，通知客户端立即收起拉弓姿态（客户端预测已 startUsingItem，但服务端未放行）。 */
@@ -480,6 +555,14 @@ public final class SpellCastManager {
 		ACTIVE.remove(playerId);
 		COOLDOWNS.remove(playerId);
 		WandSelection.remove(playerId);
+	}
+
+	/** 玩家断开前先把剩余冷却快照写入其持久数据，再清理会话内存。 */
+	public static void onPlayerLeave(ServerPlayer player) {
+		if (player != null) {
+			persistCooldowns(player);
+		}
+		onPlayerLeave(player == null ? null : player.getUUID());
 	}
 
 	public static void clearAll() {

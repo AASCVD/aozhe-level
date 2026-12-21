@@ -97,12 +97,29 @@ public class NatureSpiritEntity extends PathfinderMob {
 		}
 		// 自然之剑：0.005%
 		if (random.nextDouble() < NATURE_SWORD_DROP_CHANCE) {
-			spawnAtLocation(level, new ItemStack(AozheItems.NATURE_SWORD));
+			ItemStack sword = new ItemStack(AozheItems.NATURE_SWORD);
+			com.zeroday.aozhe.melee.MeleeWeaponSystem.initializeDropWeapon(level, this, sword, random);
+			spawnAtLocation(level, sword);
 		}
 	}
 
 	public static boolean checkSpawnRules(EntityType<NatureSpiritEntity> type, net.minecraft.world.level.ServerLevelAccessor level,
 			net.minecraft.world.entity.EntitySpawnReason reason, BlockPos pos, RandomSource random) {
 		return level.getBlockState(pos.below()).isSolidRender();
+	}
+
+	@Override
+	protected net.minecraft.sounds.SoundEvent getHurtSound(net.minecraft.world.damagesource.DamageSource source) {
+		return net.minecraft.sounds.SoundEvents.ALLAY_HURT;
+	}
+
+	@Override
+	protected net.minecraft.sounds.SoundEvent getDeathSound() {
+		return net.minecraft.sounds.SoundEvents.ALLAY_DEATH;
+	}
+
+	@Override
+	protected net.minecraft.sounds.SoundEvent getAmbientSound() {
+		return net.minecraft.sounds.SoundEvents.ALLAY_AMBIENT_WITHOUT_ITEM;
 	}
 }

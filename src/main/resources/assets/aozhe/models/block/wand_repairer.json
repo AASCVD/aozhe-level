@@ -1,0 +1,12 @@
+{
+	"parent": "minecraft:block/cube",
+	"textures": {
+		"down": "aozhe:block/wand_repairer_bottom",
+		"up": "aozhe:block/wand_repairer_top",
+		"north": "aozhe:block/wand_repairer_front",
+		"west": "aozhe:block/wand_repairer_front",
+		"south": "aozhe:block/wand_repairer_side",
+		"east": "aozhe:block/wand_repairer_side",
+		"particle": "aozhe:block/wand_repairer_front"
+	}
+}

@@ -101,6 +101,10 @@ public final class AozheCommands {
 										.executes(logged("mob.level", ctx -> mobSetLevel(ctx, IntegerArgumentType.getInteger(ctx, "level"), 8)))
 										.then(Commands.argument("radius", IntegerArgumentType.integer(1, 64))
 												.executes(logged("mob.level", ctx -> mobSetLevel(ctx, IntegerArgumentType.getInteger(ctx, "level"), IntegerArgumentType.getInteger(ctx, "radius"))))))))
+				.then(Commands.literal("testsword").executes(logged("testsword", AozheCommands::testSword)))
+				.then(Commands.literal("testwand").executes(logged("testwand", AozheCommands::testWand)))
+				.then(Commands.literal("testarmor").executes(logged("testarmor", AozheCommands::testArmor)))
+				.then(Commands.literal("testdummy").executes(logged("testdummy", AozheCommands::testDummy)))
 				.then(Commands.literal("wandtest").executes(logged("wandtest", AozheCommands::wandTest))));
 	}
 
@@ -161,10 +165,26 @@ public final class AozheCommands {
 		AozheSelfCheck.Result baseResult = AozheSelfCheck.run();
 		AozheSelfCheck.Result natureResult = com.zeroday.aozhe.selfcheck.NatureFeatureSelfCheck.run(context.getSource());
 		AozheSelfCheck.Result guildResult = com.zeroday.aozhe.selfcheck.GuildMedalSelfCheck.run();
+		AozheSelfCheck.Result flightResult = com.zeroday.aozhe.selfcheck.ArcaneFlightSelfCheck.run();
+		AozheSelfCheck.Result holyResult = com.zeroday.aozhe.selfcheck.HolyCannonSelfCheck.run(context.getSource());
+		AozheSelfCheck.Result repairerResult = com.zeroday.aozhe.selfcheck.WandRepairerSelfCheck.run();
+		AozheSelfCheck.Result slotResult = com.zeroday.aozhe.selfcheck.WandSlotSelfCheck.run();
+		AozheSelfCheck.Result cooldownResult = com.zeroday.aozhe.selfcheck.CooldownPersistenceSelfCheck.run();
+		AozheSelfCheck.Result flashResult = com.zeroday.aozhe.selfcheck.FlashTrapSelfCheck.run(context.getSource());
+		AozheSelfCheck.Result bullResult = com.zeroday.aozhe.selfcheck.GiantBullSelfCheck.run(context.getSource());
+		AozheSelfCheck.Result meleeResult = com.zeroday.aozhe.selfcheck.MeleeWeaponSelfCheck.run(context.getSource());
 		java.util.List<String> allFailures = new java.util.ArrayList<>(baseResult.failures());
 		allFailures.addAll(natureResult.failures());
 		allFailures.addAll(guildResult.failures());
-		AozheSelfCheck.Result result = new AozheSelfCheck.Result(baseResult.total() + natureResult.total() + guildResult.total(), java.util.List.copyOf(allFailures));
+		allFailures.addAll(flightResult.failures());
+		allFailures.addAll(holyResult.failures());
+		allFailures.addAll(repairerResult.failures());
+		allFailures.addAll(slotResult.failures());
+		allFailures.addAll(cooldownResult.failures());
+		allFailures.addAll(flashResult.failures());
+		allFailures.addAll(bullResult.failures());
+		allFailures.addAll(meleeResult.failures());
+		AozheSelfCheck.Result result = new AozheSelfCheck.Result(baseResult.total() + natureResult.total() + guildResult.total() + flightResult.total() + holyResult.total() + repairerResult.total() + slotResult.total() + cooldownResult.total() + flashResult.total() + bullResult.total() + meleeResult.total(), java.util.List.copyOf(allFailures));
 		context.getSource().sendSuccess(() -> Component.translatable("message.aozhe.selftest", result.passed(), result.total()), false);
 		for (String failure : result.failures()) {
 			AozheMod.LOGGER.error("Aozhe selftest failure: {}", failure);
@@ -373,6 +393,60 @@ public final class AozheCommands {
 		final String text = (passed ? "PASS " : "FAIL ") + summary;
 		context.getSource().sendSuccess(() -> Component.literal(text), false);
 		return passed ? 1 : 0;
+	}
+
+	/** /aozhe testsword：获得一次性测试用特殊钻石剑（Lv.10固定、传奇品质、200词条、全部15种元素、60%元素祝福）。 */
+	private static int testSword(CommandContext<CommandSourceStack> context) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		net.minecraft.server.level.ServerPlayer player = context.getSource().getPlayerOrException();
+		ItemStack sword = com.zeroday.aozhe.melee.MeleeWeaponSystem.createTestSword();
+		if (!player.getInventory().add(sword)) {
+			player.drop(sword, false, net.minecraft.util.Prediction.SERVER_ONLY);
+		}
+		player.sendSystemMessage(Component.translatable("message.aozhe.testsword.given"));
+		return 1;
+	}
+
+	/** /aozhe testdummy：在准星前方4格生成测试假人（100000生命，不移动不反击，空手右键重置）。 */
+	private static int testDummy(CommandContext<CommandSourceStack> context) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		net.minecraft.server.level.ServerPlayer player = context.getSource().getPlayerOrException();
+		net.minecraft.world.phys.Vec3 look = player.getViewVector(1.0F).normalize();
+		com.zeroday.aozhe.entity.TestDummyEntity dummy = new com.zeroday.aozhe.entity.TestDummyEntity(
+				com.zeroday.aozhe.entity.AozheTestDummyEntities.TEST_DUMMY, player.level());
+		dummy.setPos(player.getX() + look.x * 4.0, player.getY(), player.getZ() + look.z * 4.0);
+		dummy.setYRot(player.getYRot());
+		player.level().addFreshEntity(dummy);
+		player.sendSystemMessage(Component.translatable("message.aozhe.testdummy.spawned"));
+		return 1;
+	}
+
+	/** /aozhe testwand：获得测试用特殊法杖（Lv.700传奇、10槽、全23条新版特殊属性、满强化基础属性）。 */
+	private static int testWand(CommandContext<CommandSourceStack> context) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		net.minecraft.server.level.ServerPlayer player = context.getSource().getPlayerOrException();
+		ItemStack wand = com.zeroday.aozhe.wand.WandService.createTestWand();
+		if (!player.getInventory().add(wand)) {
+			player.drop(wand, false, net.minecraft.util.Prediction.SERVER_ONLY);
+		}
+		player.sendSystemMessage(Component.translatable("message.aozhe.testwand.given", 700));
+		return 1;
+	}
+
+	/** /aozhe testarmor：获得一整套测试特殊盔甲（四件均为传奇Lv.30、全部48条词条）。 */
+	private static int testArmor(CommandContext<CommandSourceStack> context) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		net.minecraft.server.level.ServerPlayer player = context.getSource().getPlayerOrException();
+		ItemStack[] set = {
+				new ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET),
+				new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE),
+				new ItemStack(net.minecraft.world.item.Items.DIAMOND_LEGGINGS),
+				new ItemStack(net.minecraft.world.item.Items.DIAMOND_BOOTS)
+		};
+		for (ItemStack piece : set) {
+			com.zeroday.aozhe.armor.ArmorQualitySystem.createTestArmor(piece);
+			if (!player.getInventory().add(piece)) {
+				player.drop(piece, false, net.minecraft.util.Prediction.SERVER_ONLY);
+			}
+		}
+		player.sendSystemMessage(Component.translatable("message.aozhe.testarmor.given"));
+		return 1;
 	}
 
 	private static String fmt(double value) {

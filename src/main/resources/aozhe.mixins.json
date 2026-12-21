@@ -6,13 +6,23 @@
 		"LivingEntityRendererMixin",
 		"ContainerScreenAccessor",
 		"ScreenAccessor",
-		"MouseHandlerMixin"
+		"MouseHandlerMixin",
+		"RenderTypeAccessor",
+		"ItemStackRenderStateMixin",
+		"ItemModelResolverMixin",
+		"ItemStackLayerRenderStateMixin",
+		"ItemFeatureRendererSubmitMixin",
+		"ItemFeatureRendererMixin",
+		"HudMixin"
 	],
 	"mixins": [
 		"LivingEntityShieldMixin",
 		"ExperienceOrbAccessor",
 		"RangedAttributeAccessor",
-		"LivingEntityHealMixin"
+		"LivingEntityHealMixin",
+		"MeleeWeaponDamageMixin",
+		"ArmorIncomingReductionMixin",
+		"CraftingWeaponQualityMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

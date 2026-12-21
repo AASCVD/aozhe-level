@@ -37,6 +37,9 @@ public final class AozheClientMod implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		MeleeWeaponTooltip.register();
+		ArmorQualityTooltip.register();
+		MeleeAffixPanel.register();
 		HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR, AozheMod.id("hud"), new AozheHudElement());
 		HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT, AozheMod.id("flash_overlay"), new FlashOverlay());
 		// 自绘法术特效实体渲染器（世界空间几何，不使用原版粒子）
@@ -77,6 +80,10 @@ public final class AozheClientMod implements ClientModInitializer {
 				IceDemonRenderer::new);
 		EntityRendererRegistry.register(com.zeroday.aozhe.entity.AozheNatureEntities.NATURE_SPIRIT,
 				NatureSpiritRenderer::new);
+		EntityRendererRegistry.register(com.zeroday.aozhe.entity.AozheGiantBullEntities.GIANT_BULL,
+				GiantBullRenderer::new);
+		EntityRendererRegistry.register(com.zeroday.aozhe.entity.AozheTestDummyEntities.TEST_DUMMY,
+				TestDummyRenderer::new);
 		EntityRendererRegistry.register(com.zeroday.aozhe.entity.AozheGuildEntities.GUILD_CORE,
 				GuildCoreRenderer::new);
 		EntityRendererRegistry.register(com.zeroday.aozhe.entity.AozheOrbEntities.MANA_ORB,
@@ -90,7 +97,10 @@ public final class AozheClientMod implements ClientModInitializer {
 		MenuScreens.register(AozheMenus.FOCUS_TABLE, FocusTableScreen::new);
 		MenuScreens.register(AozheMenus.ARCANUM_TABLE, ArcanumTableScreen::new);
 		MenuScreens.register(AozheMenus.ALTAR, AltarScreen::new);
-		// 生存背包 + 创造模式物品栏的“创造背包”页（isInventoryOpen）：左上角显示真实可点击的“属性加点”入口；
+		MenuScreens.register(AozheMenus.WAND_REPAIRER, WandRepairerScreen::new);
+		MenuScreens.register(AozheMenus.MELEE_UPGRADE_TABLE, MeleeUpgradeScreen::new);
+		// 生存背包 + 创造模式物品栏的“创造背包”页（isInventoryOpen）：显示真实可点击的“属性加点”入口。
+		// 生存/创造背包页入口均放在面板右侧外沿（不再压住头盔槽或首格）；空间不足时退到左侧外沿。
 		// 创造模式“拿方块”物品列表页不显示、也不拦截点击。
 		ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
 			if (!(screen instanceof InventoryScreen) && !(screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen)) {
@@ -100,7 +110,11 @@ public final class AozheClientMod implements ClientModInitializer {
 					(com.zeroday.aozhe.mixin.client.ContainerScreenAccessor) screen;
 			java.util.function.BooleanSupplier shown = screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen creative
 					? creative::isInventoryOpen : () -> true;
-			AttributeEntryButton button = new AttributeEntryButton(accessor.aozhe$leftPos() + 4, accessor.aozhe$topPos() + 4, shown);
+			boolean survivalInventory = screen instanceof InventoryScreen;
+			int buttonX = AttributeEntryPlacement.x(survivalInventory, accessor.aozhe$leftPos(),
+					accessor.aozhe$imageWidth(), scaledWidth);
+			int buttonY = AttributeEntryPlacement.y(accessor.aozhe$topPos());
+			AttributeEntryButton button = new AttributeEntryButton(buttonX, buttonY, shown);
 			com.zeroday.aozhe.mixin.client.ScreenAccessor screenAccessor =
 					(com.zeroday.aozhe.mixin.client.ScreenAccessor) screen;
 			screenAccessor.aozhe$children().add(button);
@@ -145,6 +159,8 @@ public final class AozheClientMod implements ClientModInitializer {
 				(payload, context) -> context.client().execute(() -> GuildCoreTemplateScreen.receive(payload)));
 		ClientPlayNetworking.registerGlobalReceiver(com.zeroday.aozhe.network.GuildPayloads.GuildMedalState.TYPE,
 				(payload, context) -> context.client().execute(() -> GuildMedalScreen.receive(payload)));
+		ClientPlayNetworking.registerGlobalReceiver(WandPayloads.SlotSelected.TYPE,
+				(payload, context) -> context.client().execute(() -> WandClientState.setSelectedSlot(payload.slot())));
 		// Alt + 滚轮：切换法杖法术槽并拦截默认快捷栏滚动
 		ClientHotbarScrollEvents.ALLOW.register((inventory, selected, newSelected, scrollX, scrollY) -> {
 			Minecraft minecraft = Minecraft.getInstance();
@@ -157,8 +173,8 @@ public final class AozheClientMod implements ClientModInitializer {
 			}
 			WandData data = WandComponents.getOrDefault(stack);
 			int delta = scrollY > 0.0 ? -1 : 1;
-			WandClientState.cycle(data.slotCount(), delta);
-			ClientPlayNetworking.send(new WandPayloads.SelectSlot(delta));
+			int targetSlot = WandClientState.cycle(data.slotCount(), delta);
+			ClientPlayNetworking.send(new WandPayloads.SelectSlot(targetSlot));
 			return false;
 		});
 		// G 键：打开法术界面
@@ -168,7 +184,7 @@ public final class AozheClientMod implements ClientModInitializer {
 			ChantVfxController.tick(client);
 			if (client.player == null) {
 				WandClientState.gWasDown = false;
-				WandClientState.clearCooldowns();
+				WandClientState.resetForSession(client);
 				HolyCannonClient.setChanneling(false);
 				return;
 			}

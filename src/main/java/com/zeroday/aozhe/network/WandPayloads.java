@@ -13,6 +13,8 @@ import com.zeroday.aozhe.menu.ArcanumTableMenu;
 import com.zeroday.aozhe.spell.SpellService;
 import com.zeroday.aozhe.menu.AltarMenu;
 import com.zeroday.aozhe.altar.AltarService;
+import com.zeroday.aozhe.menu.WandRepairerMenu;
+import com.zeroday.aozhe.wand.WandRepairerService;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -32,11 +34,24 @@ public final class WandPayloads {
 	private WandPayloads() {
 	}
 
-	public record SelectSlot(int delta) implements CustomPacketPayload {
+	public record SelectSlot(int slot) implements CustomPacketPayload {
 		public static final Type<SelectSlot> TYPE = new Type<>(AozheMod.id("select_slot"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, SelectSlot> STREAM_CODEC = StreamCodec.of(
-				(buf, payload) -> buf.writeVarInt(payload.delta()),
+				(buf, payload) -> buf.writeVarInt(payload.slot()),
 				buf -> new SelectSlot(buf.readVarInt()));
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	/** 服务端 → 客户端：权威选中法术槽位（0 基），切换后与加入/重生时下发，修正任何会话残留。 */
+	public record SlotSelected(int slot) implements CustomPacketPayload {
+		public static final Type<SlotSelected> TYPE = new Type<>(AozheMod.id("slot_selected"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, SlotSelected> STREAM_CODEC = StreamCodec.of(
+				(buf, payload) -> buf.writeVarInt(payload.slot()),
+				buf -> new SlotSelected(buf.readVarInt()));
 
 		@Override
 		public Type<? extends CustomPacketPayload> type() {
@@ -75,6 +90,34 @@ public final class WandPayloads {
 				(buf, payload) -> {
 				},
 				buf -> new UpgradeWand());
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	/** 客户端 → 服务端：奥法法杖修复器界面点击修复。 */
+	public record RepairWand() implements CustomPacketPayload {
+		public static final Type<RepairWand> TYPE = new Type<>(AozheMod.id("repair_wand"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, RepairWand> STREAM_CODEC = StreamCodec.of(
+				(buf, payload) -> {
+				},
+				buf -> new RepairWand());
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	/** 客户端 → 服务端：近战武器升级台界面点击升级。 */
+	public record UpgradeMeleeWeapon() implements CustomPacketPayload {
+		public static final Type<UpgradeMeleeWeapon> TYPE = new Type<>(AozheMod.id("upgrade_melee_weapon"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, UpgradeMeleeWeapon> STREAM_CODEC = StreamCodec.of(
+				(buf, payload) -> {
+				},
+				buf -> new UpgradeMeleeWeapon());
 
 		@Override
 		public Type<? extends CustomPacketPayload> type() {
@@ -260,10 +303,13 @@ public final class WandPayloads {
 		PayloadTypeRegistry.clientboundPlay().register(OpenGuideBook.TYPE, OpenGuideBook.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(FlashBlind.TYPE, FlashBlind.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(HolyCannonState.TYPE, HolyCannonState.STREAM_CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(SlotSelected.TYPE, SlotSelected.STREAM_CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(SelectSlot.TYPE, SelectSlot.STREAM_CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(CastSpell.TYPE, CastSpell.STREAM_CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(InstallSpell.TYPE, InstallSpell.STREAM_CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(UpgradeWand.TYPE, UpgradeWand.STREAM_CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(RepairWand.TYPE, RepairWand.STREAM_CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(UpgradeMeleeWeapon.TYPE, UpgradeMeleeWeapon.STREAM_CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(UpgradeSpell.TYPE, UpgradeSpell.STREAM_CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(UpgradeAltar.TYPE, UpgradeAltar.STREAM_CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(AllocateAttribute.TYPE, AllocateAttribute.STREAM_CODEC);
@@ -276,7 +322,9 @@ public final class WandPayloads {
 				return;
 			}
 			int slots = WandComponents.getOrDefault(stack).slotCount();
-			WandSelection.cycle(player, payload.delta(), slots);
+			int targetSlot = WandSelection.normalizeSlot(payload.slot(), slots);
+			WandSelection.setSlot(player, targetSlot, slots);
+			ServerPlayNetworking.send(player, new SlotSelected(targetSlot));
 			// 切换法术后立刻重发所有冷却，避免客户端按旧槽位判断导致冷却中被允许拉弓
 			SpellCastManager.syncCooldowns(player);
 		});
@@ -310,6 +358,18 @@ public final class WandPayloads {
 			}
 			WandService.tryUpgrade(player, stack);
 		});
+		ServerPlayNetworking.registerGlobalReceiver(RepairWand.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			if (player.containerMenu instanceof WandRepairerMenu repairMenu) {
+				WandRepairerService.tryRepair(player, repairMenu);
+			}
+		});
+		ServerPlayNetworking.registerGlobalReceiver(UpgradeMeleeWeapon.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			if (player.containerMenu instanceof com.zeroday.aozhe.menu.MeleeUpgradeMenu upgradeMenu) {
+				com.zeroday.aozhe.melee.MeleeUpgradeService.tryUpgrade(player, upgradeMenu);
+			}
+		});
 		ServerPlayNetworking.registerGlobalReceiver(UpgradeSpell.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
 			if (player.containerMenu instanceof ArcanumTableMenu arcanumMenu) {
@@ -341,5 +401,13 @@ public final class WandPayloads {
 			com.zeroday.aozhe.AozheLevelService.resetAttributes(player);
 			player.sendSystemMessage(Component.translatable("message.aozhe.attributes.reset"));
 		});
+	}
+
+	/** 加入/重生时把服务端保存的选中槽位（默认 0）下发给客户端，覆盖可能残留在静态字段里的旧会话值。 */
+	public static void syncSelectedSlot(ServerPlayer player) {
+		if (player == null) {
+			return;
+		}
+		ServerPlayNetworking.send(player, new SlotSelected(WandSelection.getRawSlot(player)));
 	}
 }

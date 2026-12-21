@@ -1,0 +1,11 @@
+{
+	"type": "minecraft:smelting",
+	"category": "food",
+	"ingredient": "aozhe:raw_giant_beef",
+	"result": {
+		"id": "aozhe:cooked_giant_beef",
+		"count": 1
+	},
+	"experience": 0.35,
+	"cookingtime": 200
+}

@@ -85,10 +85,11 @@ public final class ChestLootManager {
 
 	public static ItemStack createRandomBook(RandomSource random) {
 		List<Spell> spells = new ArrayList<>(SpellRegistry.all());
-		// 傻瓜蛋(怪物携带 0.005%)与圣光炮(仅宝箱专属掉落)不进入通用随机法术池
+		// 傻瓜蛋(怪物携带 0.005%)、圣光炮/圣光福照(宝箱专属)与奥法飞行(15级自动获得)不进入通用随机法术池
 		spells.removeIf(spell -> spell.id().equals(com.zeroday.aozhe.spell.FlashTrapSpell.ID)
 				|| spell.id().equals(com.zeroday.aozhe.spell.HolyCannonSpell.ID)
-				|| spell.id().equals(com.zeroday.aozhe.spell.HolyBlessingSpell.ID));
+				|| spell.id().equals(com.zeroday.aozhe.spell.HolyBlessingSpell.ID)
+				|| !spell.canBeMobCarried());
 		if (spells.isEmpty()) {
 			return ItemStack.EMPTY;
 		}

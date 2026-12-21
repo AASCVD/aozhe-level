@@ -136,6 +136,143 @@ public final class GuideBookScreen extends Screen {
 			String title = Component.translatable("guide.aozhe.page.spells", p + 1, spellPages).getString();
 			pages.add(new Page(title, entries));
 		}
+		// 近战武器规则与全部200条特殊词条图鉴
+		pages.add(buildMeleeOverviewPage());
+		for (int e = 0; e < AozheElement.builtins().size(); e++) {
+			pages.add(buildAffixPage(e));
+		}
+		pages.add(buildUniversalAffixPage());
+		pages.add(buildWandAffixPage());
+		for (int family = 0; family < com.zeroday.aozhe.wand.WandSpecialAttr.EXT_FAMILIES.length; family++) {
+			pages.add(buildWandFamilyPage(family));
+		}
+		pages.add(buildWandExclusivePage());
+		pages.add(buildArmorAffixPage());
+	}
+
+	private Page buildArmorAffixPage() {
+		List<RawEntry> entries = new ArrayList<>();
+		entries.add(new RawEntry("装备（盔甲）品质与词条", true));
+		entries.add(new RawEntry("适用：全部头盔/胸甲/护腿/靴子（含模组盔甲）。品质概率与武器相同：普通75.4478% / 优秀15% / 精良5% / 稀有3% / 史诗1.5% / 传说0.05% / 神话0.002% / 传奇0.0002%。", false));
+		entries.add(new RawEntry("品质加成(仅乘基础护甲)：优秀护甲+3%/+韧性0.1；精良+6%/+0.2；稀有+9%/+0.3；史诗+12%/+0.5；传说+15%/+0.8；神话+18%/+1.2；传奇+20%/+1.6。", false));
+		entries.add(new RawEntry("等级：Lv.1起无上限；成长递减并渐近，每件护甲加成最多+0.6、韧性最多+0.2（Lv30约+0.279护甲/+0.093韧性）；在升级台与近战武器共用以太石规则（每5级+1颗）。", false));
+		entries.add(new RawEntry("耐久：品质附加耐久 普通+0 / 优秀+400 / 精良+800 / 稀有+1200 / 史诗+1600 / 传说+2000 / 神话+2400 / 传奇+2800；装备等级每1级额外+0.1%耐久（Lv.1为0%，在品质附加后的耐久上乘算）。", false));
+		entries.add(new RawEntry("远区生存额外减伤：品质附加减伤 普通0/优秀2%/精良4%/稀有6%/史诗8%/传说11%/神话14%/传奇18%；每件装备等级减伤渐近最多+8%（Lv30约+3.68%）；四件合计上限50%，在护甲公式之后乘算（不减免无视护甲的伤害），与护甲80%上限叠乘最高约90%总减伤。", false));
+		entries.add(new RawEntry("特殊词条：共56条 = 属性词条32条（7族，同类只取最高阶；单件上限：护甲+0.5、韧性+0.3、生命+1、击退抗性+7.5%、移速+1%、元素抗性+1%、荆棘反伤0.5点） + 元素反击/小技能16条（概率+冷却） + 大数值负作用词条8条（常驻生效，正面与负面同时结算，同名多件取每件各自效果）。", false));
+		entries.add(new RawEntry(" ", false));
+		for (int id = 1; id <= com.zeroday.aozhe.armor.ArmorQualitySystem.AFFIX_COUNT; id++) {
+			com.zeroday.aozhe.armor.ArmorQualitySystem.Affix a = com.zeroday.aozhe.armor.ArmorQualitySystem.affixById(id);
+			if (a == null) continue;
+			entries.add(new RawEntry("【词条】" + tr("armor_attr.aozhe." + a.key()), true));
+			entries.add(new RawEntry(tr("armor_attr.aozhe." + a.key() + ".desc"), false));
+			entries.add(new RawEntry(" ", false));
+		}
+		return new Page("装备特殊词条（56条）", entries);
+	}
+
+	private Page buildWandAffixPage() {
+		List<RawEntry> entries = new ArrayList<>();
+		entries.add(new RawEntry("法杖特殊词条（原23条）", true));
+		entries.add(new RawEntry("法杖品质：普通/优秀/精良/稀有/史诗/传说/神话/传奇；法术强度与法力消耗降低按品质概率出现，传说及以上可额外强化。特殊词条随机池共200条=原23条+扩展177条（后续12页按数值族列出）。", false));
+		entries.add(new RawEntry(" ", false));
+		for (int poolIndex = 0; poolIndex < com.zeroday.aozhe.wand.WandSpecialAttr.BASE_COUNT; poolIndex++) {
+			String id = com.zeroday.aozhe.wand.WandSpecialAttr.POOL[poolIndex];
+			String name = tr("wand_attr.aozhe." + id);
+			String desc = tr("wand_attr.aozhe." + id + ".desc");
+			double value = com.zeroday.aozhe.wand.WandSpecialAttr.defaultValue(id);
+			entries.add(new RawEntry("【词条】" + name + "（默认数值 " + fmtCompact(value) + "）", true));
+			entries.add(new RawEntry(desc, false));
+			entries.add(new RawEntry(" ", false));
+		}
+		return new Page("法杖特殊词条 · 原23条", entries);
+	}
+
+	private Page buildWandFamilyPage(int familyIndex) {
+		String family = com.zeroday.aozhe.wand.WandSpecialAttr.EXT_FAMILIES[familyIndex];
+		String familyName = tr("wand_ext.aozhe." + family);
+		String familyDesc = tr("wand_ext.aozhe." + family + ".desc");
+		List<RawEntry> entries = new ArrayList<>();
+		entries.add(new RawEntry(familyName + "（扩展词条族）", true));
+		entries.add(new RawEntry(familyDesc + "；同类多阶只取最高阶生效，单族上限 +" + fmtCompact(com.zeroday.aozhe.wand.WandSpecialAttr.EXT_CAPS[familyIndex]) + "%。", false));
+		entries.add(new RawEntry(" ", false));
+		for (String id : com.zeroday.aozhe.wand.WandSpecialAttr.POOL) {
+			if (!id.startsWith(com.zeroday.aozhe.wand.WandSpecialAttr.EXT_PREFIX + family + "_")) {
+				continue;
+			}
+			String name = tr("wand_attr.aozhe." + id);
+			String desc = tr("wand_attr.aozhe." + id + ".desc");
+			double value = com.zeroday.aozhe.wand.WandSpecialAttr.defaultValue(id);
+			entries.add(new RawEntry("【词条】" + name + "（默认数值 " + fmtCompact(value) + "%）", true));
+			entries.add(new RawEntry(desc, false));
+			entries.add(new RawEntry(" ", false));
+		}
+		return new Page("法杖扩展词条 · " + familyName, entries);
+	}
+
+	private Page buildWandExclusivePage() {
+		List<RawEntry> entries = new ArrayList<>();
+		entries.add(new RawEntry("专属法杖词条", true));
+		entries.add(new RawEntry(" ", false));
+		for (String id : new String[]{com.zeroday.aozhe.wand.WandSpecialAttr.ICE_ICE_ICE, com.zeroday.aozhe.wand.WandSpecialAttr.NATURE_BLESSING}) {
+			entries.add(new RawEntry("【专属】" + tr("wand_attr.aozhe." + id), true));
+			entries.add(new RawEntry(tr("wand_attr.aozhe." + id + ".desc"), false));
+			entries.add(new RawEntry(" ", false));
+		}
+		entries.add(new RawEntry("旧版法杖词条（旧存档兼容，仍生效）", true));
+		for (String id : new String[]{com.zeroday.aozhe.wand.WandSpecialAttr.SPELL_POWER, com.zeroday.aozhe.wand.WandSpecialAttr.MANA_COST,
+				com.zeroday.aozhe.wand.WandSpecialAttr.COOLDOWN, com.zeroday.aozhe.wand.WandSpecialAttr.CAST_SPEED,
+				com.zeroday.aozhe.wand.WandSpecialAttr.HEAL, com.zeroday.aozhe.wand.WandSpecialAttr.BLADE}) {
+			entries.add(new RawEntry("· " + tr("wand_attr.aozhe." + id), false));
+		}
+		return new Page("法杖专属与旧版词条", entries);
+	}
+
+	private static String fmtCompact(double value) {
+		return Math.abs(value - Math.rint(value)) < 1.0E-9
+				? Long.toString(Math.round(value)) : String.format(java.util.Locale.ROOT, "%.2f", value);
+	}
+
+	private Page buildMeleeOverviewPage() {
+		List<RawEntry> entries = new ArrayList<>();
+		entries.add(new RawEntry("近战武器系统", true));
+		entries.add(new RawEntry("适用：原版全部剑、斧、重锤、三叉戟，以及巨牛之剑、自然之剑。", false));
+		entries.add(new RawEntry("等级：Lv.1 起无上限；每升1级攻击力 +1.3。击杀生物不会自动升级，必须在近战武器升级台消耗以太石升级（Lv.1-5每次1颗，Lv.6-10每次2颗，每5级+1颗）。", false));
+		entries.add(new RawEntry("品质：普通75.4478% / 优秀15% / 精良5% / 稀有3% / 史诗1.5% / 传说0.05% / 神话0.002% / 传奇0.0002%。", false));
+		entries.add(new RawEntry("品质加成：优秀+10%（0~2词条）；精良+15%（0~3）；稀有+20%（1~5，元素祝福0.005%/10%）；史诗+30%+20（2~6，0.015%/20%）；传说+40%+40（3~8，0.115%/30%）；神话+50%+50（3~10，1.115%/40%）；传奇+60%+60（3~12，5.115%/60%）。", false));
+		entries.add(new RawEntry("原版武器元素替换：稀有0.5% / 史诗1% / 传说1.5% / 神话2% / 传奇3%概率获得15元素之一并替换原版物理攻击。", false));
+		entries.add(new RawEntry("特殊词条：共200条（自然/冰/火/水/暗影/光明/毒/腐化/死亡/地狱/天堂/雷/金/土/风 各13条 + 通用5条），后续页面按元素列出全部词条与效果。", false));
+		return new Page("近战武器规则", entries);
+	}
+
+	private Page buildAffixPage(int elementIndex) {
+		AozheElement element = AozheElement.builtins().get(elementIndex);
+		String elementName = tr(element.translationKey());
+		List<RawEntry> entries = new ArrayList<>();
+		entries.add(new RawEntry(elementName + "系特殊词条（13条）", true));
+		entries.add(new RawEntry(" ", false));
+		int base = elementIndex * 13 + 1;
+		for (int id = base; id < base + 13; id++) {
+			com.zeroday.aozhe.melee.MeleeAffix def = com.zeroday.aozhe.melee.MeleeAffixes.byId(id);
+			if (def == null) continue;
+			entries.add(new RawEntry("【T" + def.tier + "】" + tr(def.translationKey()), true));
+			entries.add(new RawEntry(com.zeroday.aozhe.melee.MeleeAffixText.describe(def), false));
+			entries.add(new RawEntry(" ", false));
+		}
+		return new Page("特殊词条 · " + elementName + "（" + (elementIndex + 1) + "/16）", entries);
+	}
+
+	private Page buildUniversalAffixPage() {
+		List<RawEntry> entries = new ArrayList<>();
+		entries.add(new RawEntry("通用特殊词条（5条）", true));
+		entries.add(new RawEntry(" ", false));
+		for (int id = 196; id <= 200; id++) {
+			com.zeroday.aozhe.melee.MeleeAffix def = com.zeroday.aozhe.melee.MeleeAffixes.byId(id);
+			if (def == null) continue;
+			entries.add(new RawEntry("【T" + def.tier + "】" + tr(def.translationKey()), true));
+			entries.add(new RawEntry(com.zeroday.aozhe.melee.MeleeAffixText.describe(def), false));
+			entries.add(new RawEntry(" ", false));
+		}
+		return new Page("特殊词条 · 通用（16/16）", entries);
 	}
 
 	/** 元素对立表页：按 AozheElement.all() 与 ElementOpposition 实时生成，自定义/API 元素与关系自动出现。 */
@@ -167,12 +304,18 @@ public final class GuideBookScreen extends Screen {
 	}
 
 	private static String statsLine(Spell spell) {
-		String chant = WandServiceFmt.fmt(spell.baseChantTicks() / 20.0) + "秒";
-		String mana = spell.manaCostPercentOfMax() > 0.0
-				? WandServiceFmt.fmt(spell.manaCostPercentOfMax()) + "% 最大法力"
-				: WandServiceFmt.fmt(spell.baseManaCost());
+		String chant = spell.baseChantTicks() <= 0.0 ? "无" : WandServiceFmt.fmt(spell.baseChantTicks() / 20.0) + "秒";
+		String mana;
+		if (spell.manaCostPercentOfMax() > 0.0) {
+			mana = WandServiceFmt.fmt(spell.manaCostPercentOfMax()) + "% 最大法力";
+		} else if (spell.baseManaCost() <= 0.0) {
+			mana = "无";
+		} else {
+			mana = WandServiceFmt.fmt(spell.baseManaCost());
+		}
 		long cd = Math.round(spell.baseCooldownTicks());
-		String cooldown = cd >= 1200L ? WandServiceFmt.fmt(cd / 1200.0) + "分钟" : WandServiceFmt.fmt(cd / 20.0) + "秒";
+		String cooldown = cd <= 0L ? "无"
+				: cd >= 1200L ? WandServiceFmt.fmt(cd / 1200.0) + "分钟" : WandServiceFmt.fmt(cd / 20.0) + "秒";
 		String upgrade;
 		if (spell.maxLevel() <= 1) {
 			upgrade = "不可升级";

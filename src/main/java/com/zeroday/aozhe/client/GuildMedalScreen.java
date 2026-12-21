@@ -65,8 +65,8 @@ public final class GuildMedalScreen extends Screen {
 	@Override
 	protected void init() {
 		super.init();
-		panelX = (this.width - PANEL_W) / 2;
-		panelY = (this.height - PANEL_H) / 2;
+		panelX = Math.max(0, (this.width - PANEL_W) / 2);
+		panelY = Math.max(0, (this.height - PANEL_H) / 2);
 		refreshWidgets();
 	}
 

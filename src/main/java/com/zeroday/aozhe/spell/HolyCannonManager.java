@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -442,16 +443,9 @@ public final class HolyCannonManager {
 			}
 			// 超频/极限 生命流失（每 20 tick）
 			if (now >= cs.nextDotTick) {
-				double pct = 0.0;
-				if (overclock) {
-					pct += OVERCLOCK_HP_DRAIN_PER_SEC;
-				}
-				if (extreme) {
-					pct += EXTREME_HP_DRAIN_PER_SEC;
-				}
+				double pct = healthDrainFractionAt(elapsed);
 				if (pct > 0.0) {
-					float drain = (float) (player.getMaxHealth() * pct);
-					player.setHealth(Math.max(0.0F, player.getHealth() - drain));
+					player.setHealth(healthAfterSelfDrain(player.getHealth(), player.getMaxHealth(), elapsed));
 					if (player.getHealth() <= 0.0F) {
 						player.die(player.level().damageSources().magic());
 						endChannel(cs, player, false, false);
@@ -498,6 +492,81 @@ public final class HolyCannonManager {
 		}
 	}
 
+	/** 超频/极限每秒直接扣血比例（按最大生命）：5 秒起 0.5%/s，10 秒起叠加至 2.5%/s。 */
+	public static double healthDrainFractionAt(long elapsedTicks) {
+		double pct = 0.0;
+		if (elapsedTicks >= OVERCLOCK_AFTER_TICKS) {
+			pct += OVERCLOCK_HP_DRAIN_PER_SEC;
+		}
+		if (elapsedTicks >= EXTREME_AFTER_TICKS) {
+			pct += EXTREME_HP_DRAIN_PER_SEC;
+		}
+		return pct;
+	}
+
+	/** 结算一次惩罚扣血后的生命值：当前生命 − 最大生命 × 当前每秒扣血比例，最低 0。 */
+	public static float healthAfterSelfDrain(float currentHealth, float maxHealth, long elapsedTicks) {
+		if (!Float.isFinite(currentHealth) || currentHealth <= 0.0F) {
+			return 0.0F;
+		}
+		double pct = healthDrainFractionAt(elapsedTicks);
+		if (pct <= 0.0) {
+			return currentHealth;
+		}
+		double safeMax = Float.isFinite(maxHealth) ? Math.max(0.0, maxHealth) : 0.0;
+		double next = currentHealth - safeMax * pct;
+		return (float) Math.max(0.0, next);
+	}
+
+	/** 正在引导超频/极限扣血阶段：期间压制治疗，避免自然恢复把每秒扣血完全抵消。 */
+	public static boolean isDrainingHealth(ServerPlayer player) {
+		if (player == null || !(player.level() instanceof ServerLevel level) || level.getServer() == null) {
+			return false;
+		}
+		ChargeState cs = CHARGES.get(player.getUUID());
+		if (cs == null || !cs.channeling) {
+			return false;
+		}
+		long elapsed = Math.max(0L, level.getServer().getTickCount() - cs.channelStartTick);
+		return healthDrainFractionAt(elapsed) > 0.0;
+	}
+
+	/** 单次 0.1 秒命中的理论伤害：固定部分（封顶 1200 亿）+ 目标最大生命百分比（封顶 15%）。 */
+	public static double computeBeamHitDamage(CastRuntime runtime, boolean channel, double targetMaxHealth) {
+		double mult = runtime != null ? Math.max(0.0, runtime.damageMultiplier()) : 1.0;
+		double flatBonus = runtime != null ? Math.max(0.0, runtime.flatDamageBonus()) : 0.0;
+		double baseFlat = channel ? HolyCannonSpell.BASE_FLAT_CHANNEL : HolyCannonSpell.BASE_FLAT_IMMEDIATE;
+		double basePercent = channel ? HolyCannonSpell.BASE_PERCENT_CHANNEL : HolyCannonSpell.BASE_PERCENT_IMMEDIATE;
+		double flat = Math.min(HolyCannonSpell.FLAT_CAP, baseFlat * mult + flatBonus);
+		double percent = Math.min(HolyCannonSpell.PERCENT_CAP, basePercent * mult);
+		double maxHealth = Double.isFinite(targetMaxHealth) ? Math.max(0.0, targetMaxHealth) : 0.0;
+		return Math.max(0.0, flat + maxHealth * percent);
+	}
+
+	/** 光束与目标碰撞箱（外扩光束半径）的精确相交：沿整个线段裁剪，不要求命中目标中心。 */
+	public static boolean beamIntersectsTarget(Vec3 eye, Vec3 dir, double range, double radius, LivingEntity target) {
+		if (eye == null || dir == null || target == null || !(range > 0.0) || dir.lengthSqr() < 1.0E-12) {
+			return false;
+		}
+		Vec3 end = eye.add(dir.scale(range));
+		AABB box = target.getBoundingBox().inflate(Math.max(0.0, radius));
+		return box.contains(eye) || box.clip(eye, end).isPresent();
+	}
+
+	/**
+	 * 结算一次光束命中：每 0.1 秒都是独立伤害段，先清掉原版受击冷却（damageCooldownTime）再调用标准 hurtServer，
+	 * 防止后续伤害段因无敌帧/上次高伤害被吞掉；仍走标准伤害事件、护盾/保护罩与死亡流程。
+	 */
+	public static boolean damageBeamTarget(LivingEntity target, ServerLevel level, DamageSource source, double rawDamage) {
+		if (target == null || level == null || source == null || !target.isAlive() || target.isDeadOrDying()
+				|| !Double.isFinite(rawDamage) || !(rawDamage > 0.0)) {
+			return false;
+		}
+		float amount = (float) Math.min(Float.MAX_VALUE, rawDamage);
+		target.damageCooldownTime = 0;
+		return target.hurtServer(level, source, amount);
+	}
+
 	private static void applyBeamDamage(ServerPlayer caster, CastRuntime runtime, boolean channel, double range, double radius) {
 		if (!(caster.level() instanceof ServerLevel level)) {
 			return;
@@ -507,10 +576,9 @@ public final class HolyCannonManager {
 		GuildManager.Guild[] clippedGuild = new GuildManager.Guild[1];
 		double effectiveRange = GuildManager.clipBeamByShield(caster, level, eye, dir, range, clippedGuild);
 		double mult = runtime != null ? Math.max(0.0, runtime.damageMultiplier()) : 1.0;
-		double flatBonus = runtime != null ? Math.max(0.0, runtime.flatDamageBonus()) : 0.0;
 		double baseFlat = channel ? HolyCannonSpell.BASE_FLAT_CHANNEL : HolyCannonSpell.BASE_FLAT_IMMEDIATE;
-		double basePercent = channel ? HolyCannonSpell.BASE_PERCENT_CHANNEL : HolyCannonSpell.BASE_PERCENT_IMMEDIATE;
 		if (clippedGuild[0] != null) {
+			double flatBonus = runtime != null ? Math.max(0.0, runtime.flatDamageBonus()) : 0.0;
 			double shieldHit = Math.min(HolyCannonSpell.FLAT_CAP, baseFlat * mult + flatBonus);
 			GuildManager.damageShield(clippedGuild[0], shieldHit, caster, level);
 		}
@@ -518,31 +586,23 @@ public final class HolyCannonManager {
 			return;
 		}
 		Vec3 end = eye.add(dir.scale(effectiveRange));
-		Vec3 min = new Vec3(Math.min(eye.x, end.x), Math.min(eye.y, end.y), Math.min(eye.z, end.z)).subtract(radius, radius, radius);
-		Vec3 max = new Vec3(Math.max(eye.x, end.x), Math.max(eye.y, end.y), Math.max(eye.z, end.z)).add(radius, radius, radius);
+		double search = radius + 2.0;
+		Vec3 min = new Vec3(Math.min(eye.x, end.x), Math.min(eye.y, end.y), Math.min(eye.z, end.z)).subtract(search, search, search);
+		Vec3 max = new Vec3(Math.max(eye.x, end.x), Math.max(eye.y, end.y), Math.max(eye.z, end.z)).add(search, search, search);
 		AABB box = new AABB(min, max);
 		List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, box,
 				entity -> entity != caster && entity.isAlive() && !entity.isSpectator()
 						&& (!(entity instanceof ServerPlayer p) || !p.isCreative()));
 		var source = level.damageSources().indirectMagic(caster, caster);
 		for (LivingEntity target : targets) {
-			Vec3 center = target.position().add(0.0, target.getBbHeight() * 0.5, 0.0);
-			Vec3 rel = center.subtract(eye);
-			double proj = rel.dot(dir);
-			if (proj < -0.5 || proj > effectiveRange) {
+			if (!beamIntersectsTarget(eye, dir, effectiveRange, radius, target)) {
 				continue;
 			}
-			double perp = rel.subtract(dir.scale(proj)).length();
-			if (perp > radius + target.getBbWidth() * 0.5) {
-				continue;
-			}
-			double flat = Math.min(HolyCannonSpell.FLAT_CAP, baseFlat * mult + flatBonus);
-			double percent = Math.min(HolyCannonSpell.PERCENT_CAP, basePercent * mult);
-			double damage = Math.max(0.0, flat + target.getMaxHealth() * percent);
+			double damage = computeBeamHitDamage(runtime, channel, target.getMaxHealth());
 			if (damage <= 0.0) {
 				continue;
 			}
-			target.hurtServer(level, source, (float) Math.min(Float.MAX_VALUE, damage));
+			damageBeamTarget(target, level, source, damage);
 			SpellVisuals.bladeHit(level, target.position().add(0.0, target.getBbHeight() * 0.5, 0.0));
 		}
 	}

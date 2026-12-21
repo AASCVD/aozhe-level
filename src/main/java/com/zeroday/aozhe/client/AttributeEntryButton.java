@@ -10,7 +10,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-/** 创造模式物品栏左侧的“属性加点”入口按钮（真实控件，可靠响应点击）。 */
+/** 生存背包右侧外沿 / 创造背包页的“属性加点”入口按钮（真实控件，可靠响应点击）。 */
 final class AttributeEntryButton extends AbstractWidget {
 	private final java.util.function.BooleanSupplier shown;
 
@@ -59,6 +59,12 @@ final class AttributeEntryButton extends AbstractWidget {
 			Font font = Minecraft.getInstance().font;
 			String text = getMessage().getString() + (available > 0 ? " (" + available + ")" : "");
 			int tx = bx + 22;
+			int textRight = tx + font.width(text) + 3;
+			int screenWidth = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+			if (textRight > screenWidth - 2) {
+				// 右侧外沿入口靠近屏幕边缘时，提示翻到按钮左侧，避免被屏幕裁掉
+				tx = Math.max(2, bx - font.width(text) - 21);
+			}
 			int ty = by + 18;
 			graphics.fill(tx - 3, ty - 3, tx + font.width(text) + 3, ty + 11, 0xE60B111E);
 			graphics.fill(tx - 3, ty - 3, tx + font.width(text) + 3, ty - 2, 0xFFFFD86B);

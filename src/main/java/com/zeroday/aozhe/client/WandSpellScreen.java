@@ -37,6 +37,7 @@ import com.zeroday.aozhe.spell.FlashTrapSpell;
 import com.zeroday.aozhe.spell.HolyCannonSpell;
 import com.zeroday.aozhe.spell.HolyBlessingSpell;
 import com.zeroday.aozhe.spell.NatureBurstSpell;
+import com.zeroday.aozhe.spell.ArcaneFlightSpell;
 import com.zeroday.aozhe.wand.WandComponents;
 import com.zeroday.aozhe.wand.WandData;
 import com.zeroday.aozhe.wand.WandItem;
@@ -180,6 +181,10 @@ public final class WandSpellScreen extends Screen {
 			return new SpellStyle(0xFF5FE88A, 0xFF1F5A2C, 0xFFBFFFC4, 25,
 					"spell.aozhe.nature_burst.tag", "spell.aozhe.nature_burst.stats", "spell.aozhe.nature_burst.desc");
 		}
+		if (ArcaneFlightSpell.ID.equals(id)) {
+			return new SpellStyle(0xFFAFCBFF, 0xFF3B3A8F, 0xFFEAF4FF, 26,
+					"spell.aozhe.arcane_flight.tag", "spell.aozhe.arcane_flight.stats", "spell.aozhe.arcane_flight.desc");
+		}
 		return new SpellStyle(0xFF9A8CFF, 0xFF3A2F66, 0xFFD6CEFF, 5,
 				"spell.aozhe.custom.tag", "spell.aozhe.custom.stats", "spell.aozhe.custom.desc");
 	}
@@ -204,12 +209,14 @@ public final class WandSpellScreen extends Screen {
 	protected void init() {
 		spells = learnedSpells();
 		totalSpells = spells.size();
-		visibleRows = Math.max(1, Math.min(MAX_VISIBLE, Math.max(1, totalSpells)));
+		// 按当前 GUI 高度动态决定可见行数：默认小窗（逻辑高度约 240）也能完整显示所有按钮，不再把底部行挤出屏幕。
+		int maxRowsByHeight = Math.max(1, (this.height - 12 - HEADER_H - 6 - FOOTER_H + ROW_GAP) / (ROW_H + ROW_GAP));
+		visibleRows = Math.max(1, Math.min(Math.min(MAX_VISIBLE, Math.max(1, totalSpells)), maxRowsByHeight));
 		scroll = Math.max(0, Math.min(scroll, maxScroll()));
-		panelW = Math.min(380, Math.max(320, this.width - 16));
+		panelW = Math.min(380, Math.max(200, this.width - 16));
 		panelH = HEADER_H + visibleRows * ROW_H + (visibleRows - 1) * ROW_GAP + 6 + FOOTER_H;
-		panelX = (this.width - panelW) / 2;
-		panelY = Math.max(6, (this.height - panelH) / 2);
+		panelX = Math.max(4, (this.width - panelW) / 2);
+		panelY = Math.max(4, Math.min((this.height - panelH) / 2, Math.max(4, this.height - panelH - 4)));
 		rebuildButtons();
 	}
 
@@ -388,9 +395,12 @@ public final class WandSpellScreen extends Screen {
 		long chantTicks = wandData != null ? SpellCastManager.requiredChantTicks(spell, wandData, false) : Math.max(1L, Math.round(spell.baseChantTicks()));
 		double manaCost = wandData != null ? clientManaCost(spell, wandData, sync) : baseManaCost(spell, sync);
 		long cooldownTicks = wandData != null ? clientCooldownTicks(spell, wandData) : Math.max(1L, Math.round(spell.baseCooldownTicks()));
-		Component statsLine = Component.translatable("screen.aozhe.spell_stats_dynamic",
-				WandServiceFmt.fmt(chantTicks / 20.0), WandServiceFmt.fmt(manaCost), WandServiceFmt.fmt(cooldownTicks / 20.0));
-		graphics.text(font, font.plainSubstrByWidth(statsLine.getString(), textW), textX, textY + 11, 0xFFBDEFFF, false);
+		String statsText = spell.instantCast() && spell.baseManaCost() <= 0.0 && spell.manaCostPercentOfMax() <= 0.0
+				? Component.translatable(style.statsKey()).getString()
+				: Component.translatable("screen.aozhe.spell_stats_dynamic",
+						WandServiceFmt.fmt(chantTicks / 20.0), WandServiceFmt.fmt(manaCost),
+						WandServiceFmt.fmt(cooldownTicks / 20.0)).getString();
+		graphics.text(font, font.plainSubstrByWidth(statsText, textW), textX, textY + 11, 0xFFBDEFFF, false);
 
 		// 品质 × (1 + 法术等级×2% + 法杖等级×5%)，与服务器 SpecialAttrEngine / 法术公式一致
 		double learnedMult = hasLearned ? learned.withLevel(effectiveSpellLevel).combinedPowerWithWand(wandLevel) : 1.0;
@@ -519,6 +529,9 @@ public final class WandSpellScreen extends Screen {
 			effectLine = Component.translatable("screen.aozhe.spell_effect_nature_burst",
 					WandServiceFmt.fmt(burstDamage), WandServiceFmt.fmt(damageMult));
 			effectColor = 0xFFBFFFC4;
+		} else if (ArcaneFlightSpell.ID.equals(spell.id())) {
+			effectLine = Component.translatable("screen.aozhe.spell_effect_arcane_flight");
+			effectColor = 0xFFBFD8FF;
 		} else if (HolyCannonSpell.ID.equals(spell.id())) {
 			double flatImm = Math.min(HolyCannonSpell.FLAT_CAP, HolyCannonSpell.BASE_FLAT_IMMEDIATE * damageMult + flatSpellBonus);
 			double pctImm = Math.min(HolyCannonSpell.PERCENT_CAP, HolyCannonSpell.BASE_PERCENT_IMMEDIATE * damageMult) * 100.0;
@@ -576,6 +589,7 @@ public final class WandSpellScreen extends Screen {
 		if (save > 0.0) {
 			factor *= 1.0 - Math.max(0.0, Math.min(50.0, save)) / 100.0;
 		}
+		factor *= 1.0 - com.zeroday.aozhe.spell.SpecialAttrEngine.extendedValue(data, WandSpecialAttr.FAM_MANA) / 100.0;
 		LearnedSpell learned = sync.learnedSpells().get(spell.id().toString());
 		int spellLevel = learned == null ? 1 : Math.max(1, Math.min(learned.level(), Math.max(1, sync.level())));
 		factor *= 1.0 + 0.005 * Math.max(0, spellLevel - 1);
@@ -587,6 +601,10 @@ public final class WandSpellScreen extends Screen {
 		double shrink = data.special(WandSpecialAttr.CD_SHRINK);
 		if (shrink > 0.0) {
 			ticks = Math.round(ticks * (1.0 - Math.max(0.0, Math.min(50.0, shrink)) / 100.0));
+		}
+		double extCd = com.zeroday.aozhe.spell.SpecialAttrEngine.extendedValue(data, WandSpecialAttr.FAM_CD);
+		if (extCd > 0.0) {
+			ticks = Math.round(ticks * (1.0 - extCd / 100.0));
 		}
 		return Math.max(1L, ticks);
 	}

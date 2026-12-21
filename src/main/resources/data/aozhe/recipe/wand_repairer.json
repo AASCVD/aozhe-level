@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"category": "misc",
+	"ingredients": [
+		"minecraft:iron_ingot",
+		"aozhe:aether_stone",
+		"aozhe:aether_stone",
+		"aozhe:fracture_stone"
+	],
+	"result": {
+		"count": 1,
+		"id": "aozhe:wand_repairer"
+	}
+}

@@ -12,4 +12,10 @@ public interface ContainerScreenAccessor {
 
 	@Accessor("topPos")
 	int aozhe$topPos();
+
+	@Accessor("imageWidth")
+	int aozhe$imageWidth();
+
+	@Accessor("hoveredSlot")
+	net.minecraft.world.inventory.Slot aozhe$hoveredSlot();
 }

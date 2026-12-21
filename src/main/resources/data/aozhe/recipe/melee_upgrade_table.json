@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "misc",
+	"key": {
+		"A": "aozhe:aether_stone",
+		"I": "minecraft:iron_block"
+	},
+	"pattern": [
+		" A ",
+		"AIA",
+		" A "
+	],
+	"result": {
+		"id": "aozhe:melee_upgrade_table",
+		"count": 1
+	}
+}

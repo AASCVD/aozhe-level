@@ -564,6 +564,17 @@ public final class GuildManager {
 			boolean internal = attacker instanceof LivingEntity living && g.contains(living.getUUID());
 			if (!internal && g.shieldCurrent > 0.0) {
 				damageShield(g, amount, attacker instanceof ServerPlayer sp ? sp : null, level);
+				// 生物（如巨牛）攻击公会成员时原逻辑只通知 ServerPlayer 攻击者，受害者看不到伤害被保护罩吸收；
+				// 这里给受保护的成员本人动作栏提示，避免误以为攻击没有伤害。
+				if (!(attacker instanceof ServerPlayer) && victim instanceof ServerPlayer protectedPlayer) {
+					long now = level.getGameTime();
+					Long last = LAST_SHIELD_HIT_MSG.get(protectedPlayer.getUUID());
+					if (last == null || now - last >= 10) {
+						LAST_SHIELD_HIT_MSG.put(protectedPlayer.getUUID(), now);
+						protectedPlayer.sendSystemMessage(Component.translatable("message.aozhe.guild.shield_absorbed",
+								fmt(amount), fmt(g.shieldCurrent), fmt(g.shieldMax)), true);
+					}
+				}
 				return false;
 			}
 		}
@@ -658,6 +669,69 @@ public final class GuildManager {
 			hitOut[0] = bestGuild;
 		}
 		return Math.max(0.0, best);
+	}
+
+	/** 弹射物撞上保护罩的结果：命中的公会与边界交点（用于在交点播放命中特效）。 */
+	public record ShieldBlock(Guild guild, Vec3 point) {
+	}
+
+	/** 保护罩实际阻挡体积：水平与领地一致的方形柱体，竖直范围与可视能量幕墙一致（核心上方 18 格）。 */
+	private static net.minecraft.world.phys.AABB shieldBox(Guild g) {
+		double cx = g.centerX();
+		double cz = g.centerZ();
+		return new net.minecraft.world.phys.AABB(cx - g.halfSize, g.coreY - 1.0, cz - g.halfSize,
+				cx + g.halfSize, g.coreY + 18.0, cz + g.halfSize);
+	}
+
+	/** 线段从保护罩外进入罩内的首个边界交点；起点已在罩内或完全未穿过时返回 null。 */
+	public static Vec3 clipShieldEntry(Guild g, Vec3 from, Vec3 to) {
+		if (g == null || from == null || to == null) {
+			return null;
+		}
+		net.minecraft.world.phys.AABB box = shieldBox(g).inflate(0.35, 0.0, 0.35);
+		if (box.contains(from)) {
+			return null;
+		}
+		return box.clip(from, to).orElse(null);
+	}
+
+	/**
+	 * 阻挡穿透保护罩的弹射物（剑刃/震荡箭/雷矛/自然爆法球等）：弹射物从罩外飞到罩内时在边界截停，
+	 * 按弹射物本次真实伤害扣保护罩并返回命中点；发射者属于该公会（或起点已在罩内）不拦截。
+	 */
+	public static ShieldBlock interceptProjectile(ServerLevel level, UUID ownerId, Entity ownerEntity, Vec3 from, Vec3 to, double damage) {
+		if (level == null || from == null || to == null || !(damage > 0.0) || !Double.isFinite(damage)) {
+			return null;
+		}
+		String dim = level.dimension().identifier().toString();
+		UUID effectiveOwner = ownerId != null ? ownerId : (ownerEntity != null ? ownerEntity.getUUID() : null);
+		Guild best = null;
+		Vec3 bestPoint = null;
+		double bestDistSq = Double.MAX_VALUE;
+		for (Guild g : GUILDS) {
+			if (!g.dimension.equals(dim) || g.shieldCurrent <= 0.0) {
+				continue;
+			}
+			if (effectiveOwner != null && g.contains(effectiveOwner)) {
+				continue;
+			}
+			Vec3 hit = clipShieldEntry(g, from, to);
+			if (hit == null) {
+				continue;
+			}
+			double distSq = from.distanceToSqr(hit);
+			if (distSq < bestDistSq) {
+				bestDistSq = distSq;
+				best = g;
+				bestPoint = hit;
+			}
+		}
+		if (best == null || bestPoint == null) {
+			return null;
+		}
+		ServerPlayer attacker = ownerEntity instanceof ServerPlayer sp ? sp : null;
+		damageShield(best, Math.min(MAX_DAMAGE_PER_HIT, damage), attacker, level);
+		return new ShieldBlock(best, bestPoint);
 	}
 
 	/** 玩家施放攻击类法术并瞄准领地时，对保护罩（或破罩后的核心）造成伤害，单次最多 1,000,000。 */

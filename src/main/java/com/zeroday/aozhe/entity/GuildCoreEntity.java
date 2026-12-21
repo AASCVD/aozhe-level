@@ -143,4 +143,19 @@ public class GuildCoreEntity extends PathfinderMob implements Enemy {
 		}
 		return hurt;
 	}
+
+	@Override
+	protected net.minecraft.sounds.SoundEvent getHurtSound(DamageSource source) {
+		return net.minecraft.sounds.SoundEvents.IRON_GOLEM_HURT;
+	}
+
+	@Override
+	protected net.minecraft.sounds.SoundEvent getDeathSound() {
+		return net.minecraft.sounds.SoundEvents.IRON_GOLEM_DEATH;
+	}
+
+	@Override
+	protected net.minecraft.sounds.SoundEvent getAmbientSound() {
+		return net.minecraft.sounds.SoundEvents.SHULKER_AMBIENT;
+	}
 }

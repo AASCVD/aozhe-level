@@ -6,6 +6,7 @@ import com.zeroday.aozhe.block.AltarCoreBlock;
 import com.zeroday.aozhe.block.FractureOreBlock;
 import com.zeroday.aozhe.block.FocusTableBlock;
 import com.zeroday.aozhe.block.ArcanumTableBlock;
+import com.zeroday.aozhe.block.WandRepairerBlock;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -97,6 +98,26 @@ public final class AozheBlocks {
 					.strength(3.5F, 6.0F)
 					.sound(SoundType.STONE)
 					.lightLevel(state -> 9)
+					.requiresCorrectToolForDrops()));
+
+	/** 奥法法杖修复器：右键打开修复界面，消耗秘石恢复法杖耐久。 */
+	public static final Block WAND_REPAIRER = register("wand_repairer", new WandRepairerBlock(
+			BlockBehaviour.Properties.of()
+					.setId(blockKey("wand_repairer"))
+					.mapColor(MapColor.COLOR_PURPLE)
+					.strength(3.5F, 6.0F)
+					.sound(SoundType.STONE)
+					.lightLevel(state -> 9)
+					.requiresCorrectToolForDrops()));
+
+	/** 近战武器升级台：放入近战武器与以太石提升武器等级。 */
+	public static final Block MELEE_UPGRADE_TABLE = register("melee_upgrade_table", new com.zeroday.aozhe.block.MeleeUpgradeTableBlock(
+			BlockBehaviour.Properties.of()
+					.setId(blockKey("melee_upgrade_table"))
+					.mapColor(MapColor.METAL)
+					.strength(4.0F, 7.0F)
+					.sound(SoundType.METAL)
+					.lightLevel(state -> 6)
 					.requiresCorrectToolForDrops()));
 
 	private AozheBlocks() {

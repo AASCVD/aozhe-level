@@ -21,6 +21,8 @@ public final class AozhePlayerData {
 	public final Map<String, LearnedSpell> learnedSpells;
 	/** 自由属性加点：key 为属性标识（health/strength/move_speed/mana/spell_damage），value 为投入点数。 */
 	public final Map<String, Integer> attributePoints;
+	/** 离线保存的法术冷却剩余 tick（key 为法术 id）；重新进入世界时恢复，离线期间暂停计时。 */
+	public final Map<String, Long> spellCooldowns;
 
 	public AozhePlayerData(int level, double exp, double mana, int altarTier, int orePityCounter, Map<String, PvpRecord> pvpHistory) {
 		this(level, exp, mana, altarTier, orePityCounter, pvpHistory, Map.of(), Map.of());
@@ -46,11 +48,25 @@ public final class AozhePlayerData {
 		this.pvpHistory = new HashMap<>(pvpHistory == null ? Map.of() : pvpHistory);
 		this.learnedSpells = new HashMap<>(learnedSpells == null ? Map.of() : learnedSpells);
 		this.guideBookGiven = guideBookGiven;
+		this.spellCooldowns = new HashMap<>();
 		this.attributePoints = new HashMap<>();
 		if (attributePoints != null) {
 			for (Map.Entry<String, Integer> entry : attributePoints.entrySet()) {
 				if (entry.getKey() != null && entry.getValue() != null && entry.getValue() > 0) {
 					this.attributePoints.put(entry.getKey(), entry.getValue());
+				}
+			}
+		}
+	}
+
+	public AozhePlayerData(int level, double exp, double mana, int altarTier, int orePityCounter, Map<String, PvpRecord> pvpHistory,
+			Map<String, LearnedSpell> learnedSpells, Map<String, Integer> attributePoints, boolean guideBookGiven,
+			Map<String, Long> spellCooldowns) {
+		this(level, exp, mana, altarTier, orePityCounter, pvpHistory, learnedSpells, attributePoints, guideBookGiven);
+		if (spellCooldowns != null) {
+			for (Map.Entry<String, Long> entry : spellCooldowns.entrySet()) {
+				if (entry.getKey() != null && !entry.getKey().isBlank() && entry.getValue() != null && entry.getValue() > 0L) {
+					this.spellCooldowns.put(entry.getKey(), entry.getValue());
 				}
 			}
 		}
@@ -76,7 +92,9 @@ public final class AozhePlayerData {
 					.forGetter(data -> data.learnedSpells),
 			Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("attribute_points", Map.<String, Integer>of())
 					.forGetter(data -> data.attributePoints),
-			Codec.BOOL.optionalFieldOf("guide_book_given", false).forGetter(data -> data.guideBookGiven)
-	).apply(instance, (level, exp, mana, altarTier, orePity, pvp, learned, attrs, guideBookGiven) ->
-			new AozhePlayerData(level, exp, mana, altarTier, orePity, pvp, learned, attrs, guideBookGiven)));
+			Codec.BOOL.optionalFieldOf("guide_book_given", false).forGetter(data -> data.guideBookGiven),
+			Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("spell_cooldowns", Map.<String, Long>of())
+					.forGetter(data -> data.spellCooldowns)
+	).apply(instance, (level, exp, mana, altarTier, orePity, pvp, learned, attrs, guideBookGiven, spellCooldowns) ->
+			new AozhePlayerData(level, exp, mana, altarTier, orePity, pvp, learned, attrs, guideBookGiven, spellCooldowns)));
 }

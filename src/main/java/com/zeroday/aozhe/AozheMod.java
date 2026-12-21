@@ -17,6 +17,8 @@ import com.zeroday.aozhe.entity.AozheBannerEntities;
 import com.zeroday.aozhe.entity.AozheIceDemonEntities;
 import com.zeroday.aozhe.entity.AozheNatureEntities;
 import com.zeroday.aozhe.entity.AozheGuildEntities;
+import com.zeroday.aozhe.entity.AozheGiantBullEntities;
+import com.zeroday.aozhe.entity.AozheTestDummyEntities;
 import com.zeroday.aozhe.guild.GuildManager;
 import com.zeroday.aozhe.network.GuildPayloads;
 import com.zeroday.aozhe.world.AozheWorldGen;
@@ -55,6 +57,8 @@ public class AozheMod implements ModInitializer {
 		AozheIceDemonEntities.init();
 		AozheNatureEntities.init();
 		AozheGuildEntities.init();
+		AozheGiantBullEntities.init();
+		AozheTestDummyEntities.init();
 		GuildManager.init();
 		GuildPayloads.register();
 		AozheCreativeTabs.init();

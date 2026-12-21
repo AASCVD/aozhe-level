@@ -1,0 +1,6 @@
+{
+	"parent": "minecraft:item/handheld",
+	"textures": {
+		"layer0": "aozhe:item/giant_bull_sword"
+	}
+}

@@ -29,6 +29,9 @@ public final class AozheCreativeTabs {
 					output.accept(AozheItems.EXTREME_ICE_CORE);
 					output.accept(AozheItems.NATURE_CORE);
 					output.accept(AozheItems.NATURE_SWORD);
+					output.accept(AozheItems.RAW_GIANT_BEEF);
+					output.accept(AozheItems.COOKED_GIANT_BEEF);
+					output.accept(AozheItems.GIANT_BULL_SWORD);
 					output.accept(AozheItems.GREEN_RADIANCE_HELMET);
 					output.accept(AozheItems.GREEN_RADIANCE_CHESTPLATE);
 					output.accept(AozheItems.GREEN_RADIANCE_LEGGINGS);
@@ -37,6 +40,8 @@ public final class AozheCreativeTabs {
 					output.accept(AozheItems.GUILD_HEART);
 					output.accept(AozheItems.GUILD_MEDAL);
 					output.accept(AozheItems.GUIDE_BOOK);
+					output.accept(AozheItems.WAND_REPAIRER);
+					output.accept(AozheItems.MELEE_UPGRADE_TABLE);
 					output.accept(AozheItems.ALTAR_CORE);
 					output.accept(AozheItems.AETHER_ORE);
 					output.accept(AozheItems.DEEPSLATE_AETHER_ORE);
@@ -59,6 +64,12 @@ public final class AozheCreativeTabs {
 					}
 					if (com.zeroday.aozhe.entity.AozheNatureEntities.NATURE_SPIRIT_SPAWN_EGG != null) {
 						output.accept(com.zeroday.aozhe.entity.AozheNatureEntities.NATURE_SPIRIT_SPAWN_EGG);
+					}
+					if (com.zeroday.aozhe.entity.AozheGiantBullEntities.GIANT_BULL_SPAWN_EGG != null) {
+						output.accept(com.zeroday.aozhe.entity.AozheGiantBullEntities.GIANT_BULL_SPAWN_EGG);
+					}
+					if (com.zeroday.aozhe.entity.AozheTestDummyEntities.TEST_DUMMY_SPAWN_EGG != null) {
+						output.accept(com.zeroday.aozhe.entity.AozheTestDummyEntities.TEST_DUMMY_SPAWN_EGG);
 					}
 				})
 				.build();

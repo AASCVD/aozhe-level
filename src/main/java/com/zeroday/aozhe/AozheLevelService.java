@@ -143,17 +143,18 @@ public final class AozheLevelService {
 		float oldMaxHp = player.getMaxHealth();
 		AttributeInstance maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
 		if (maxHealth != null) {
-			maxHealth.addOrUpdateTransientModifier(new AttributeModifier(HEALTH_MODIFIER_ID, maxHealthBonus(data), AttributeModifier.Operation.ADD_VALUE));
+			// 永久修饰符会随玩家NBT保存并在读档时先于Health加载，避免退出重进时原版20血上限钳制后又被差额补满
+			maxHealth.addOrReplacePermanentModifier(new AttributeModifier(HEALTH_MODIFIER_ID, maxHealthBonus(data), AttributeModifier.Operation.ADD_VALUE));
 		}
 		AttributeInstance attack = player.getAttribute(Attributes.ATTACK_DAMAGE);
 		if (attack != null) {
-			attack.addOrUpdateTransientModifier(new AttributeModifier(ATTACK_MODIFIER_ID, attackBonus(data), AttributeModifier.Operation.ADD_VALUE));
+			attack.addOrReplacePermanentModifier(new AttributeModifier(ATTACK_MODIFIER_ID, attackBonus(data), AttributeModifier.Operation.ADD_VALUE));
 		}
 		AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
 		if (speed != null) {
 			double moveBonus = allocatedMoveSpeedBonus(data);
 			if (moveBonus > 0.0) {
-				speed.addOrUpdateTransientModifier(new AttributeModifier(MOVE_SPEED_MODIFIER_ID, moveBonus,
+				speed.addOrReplacePermanentModifier(new AttributeModifier(MOVE_SPEED_MODIFIER_ID, moveBonus,
 						AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 			} else {
 				speed.removeModifier(MOVE_SPEED_MODIFIER_ID);
@@ -167,12 +168,26 @@ public final class AozheLevelService {
 			data.mana = 0.0;
 		}
 		float maxHp = player.getMaxHealth();
-		if (player.isAlive() && maxHp > oldMaxHp) {
-			// 加点提升生命上限时同步补上新增上限，避免当前生命比例突然下降
-			player.setHealth(Math.min(maxHp, player.getHealth() + (maxHp - oldMaxHp)));
-		}
+		// 只钳制超上限生命，不再按上限差额自动补血；否则退出重进/重算属性会把血补满，形成免费回满
 		if (player.getHealth() > maxHp) {
 			player.setHealth(maxHp);
+		}
+	}
+
+	/**
+	 * 自愈：检查奥者生命修饰符是否存在且数值正确，不一致则重算。
+	 * 用于死亡重生/维度切换后原版重置属性导致加成丢失的情况。
+	 */
+	public static void ensureAttributes(ServerPlayer player) {
+		AozhePlayerData data = data(player);
+		AttributeInstance maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
+		if (maxHealth == null) {
+			return;
+		}
+		double expected = maxHealthBonus(data);
+		AttributeModifier current = maxHealth.getModifier(HEALTH_MODIFIER_ID);
+		if (current == null || Math.abs(current.amount() - expected) > 1.0E-6) {
+			applyAttributes(player);
 		}
 	}
 
@@ -232,6 +247,7 @@ public final class AozheLevelService {
 			}
 			player.sendSystemMessage(Component.translatable("message.aozhe.guide.granted"));
 		}
+		com.zeroday.aozhe.spell.ArcaneFlightManager.grantIfEligible(player);
 	}
 
 	/** 增加经验并处理连续升级。 */
@@ -254,6 +270,7 @@ public final class AozheLevelService {
 		if (gained > 0) {
 			applyAttributes(player);
 			player.sendSystemMessage(Component.translatable("message.aozhe.level_up", data.level));
+			com.zeroday.aozhe.spell.ArcaneFlightManager.grantIfEligible(player);
 		}
 		sync(player);
 	}
@@ -261,15 +278,32 @@ public final class AozheLevelService {
 	public static void setLevel(ServerPlayer player, int level) {
 		AozhePlayerData data = data(player);
 		data.level = Math.max(0, level);
+		// 管理员直接设等级时同步归零经验并把法力补满，避免高等级仍残留低等级经验/空法力
+		data.exp = 0.0;
+		data.mana = maxMana(data);
+		AozheAttachments.setData(player, data);
 		applyAttributes(player);
+		player.setHealth(player.getMaxHealth());
 		sync(player);
+		com.zeroday.aozhe.spell.ArcaneFlightManager.grantIfEligible(player);
 	}
 
 	public static void addLevels(ServerPlayer player, int delta) {
 		AozhePlayerData data = data(player);
 		data.level = Math.max(0, data.level + delta);
+		if (delta > 0) {
+			data.exp = 0.0;
+			data.mana = maxMana(data);
+		} else if (data.exp > expToNext(data.level)) {
+			data.exp = 0.0;
+		}
+		AozheAttachments.setData(player, data);
 		applyAttributes(player);
+		if (delta > 0) {
+			player.setHealth(player.getMaxHealth());
+		}
 		sync(player);
+		com.zeroday.aozhe.spell.ArcaneFlightManager.grantIfEligible(player);
 	}
 
 	public static void setAltarTier(ServerPlayer player, int tier) {

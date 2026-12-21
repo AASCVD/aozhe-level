@@ -50,17 +50,18 @@ public final class FlashTrapManager {
 		}
 	}
 
-	public static void place(LivingEntity caster) {
+	public static Vec3 place(LivingEntity caster) {
 		if (!(caster.level() instanceof ServerLevel level)) {
-			return;
+			return null;
 		}
 		long now = level.getServer().getTickCount();
 		double y = findGroundY(level, caster.getX(), caster.getY(), caster.getZ());
 		Vec3 pos = new Vec3(caster.getX(), y, caster.getZ());
 		TRAPS.add(new TrapState(level, pos, now + TRAP_TICKS, caster.getUUID(), caster instanceof Player));
-		if (caster instanceof ServerPlayer player) {
+		if (caster instanceof ServerPlayer player && player.connection != null) {
 			player.sendSystemMessage(Component.translatable("message.aozhe.spell.flash_trap.cast"));
 		}
+		return pos;
 	}
 
 	private static double findGroundY(ServerLevel level, double x, double startY, double z) {
@@ -78,14 +79,19 @@ public final class FlashTrapManager {
 	}
 
 	private static boolean isValidTrigger(TrapState trap, LivingEntity entity) {
-		if (entity.getUUID().equals(trap.ownerId) || !entity.isAlive() || entity.isSpectator()) {
+		return canTrigger(trap.ownerId, trap.fromPlayer, entity);
+	}
+
+	/** 纯归属判定：放置者本人永不触发，其他存活非旁观非创造玩家必定触发。 */
+	public static boolean canTrigger(UUID ownerId, boolean fromPlayer, LivingEntity entity) {
+		if (entity == null || ownerId == null || entity.getUUID().equals(ownerId) || !entity.isAlive() || entity.isSpectator()) {
 			return false;
 		}
 		if (entity instanceof ServerPlayer player) {
-			return !player.isCreative();
+			return !player.isCreative() && !player.isSpectator();
 		}
-		if (trap.fromPlayer) {
-			return SpellTargeting.isPlayerSpellTarget(trap.ownerId, entity);
+		if (fromPlayer) {
+			return SpellTargeting.isPlayerSpellTarget(ownerId, entity);
 		}
 		return true;
 	}
@@ -110,10 +116,15 @@ public final class FlashTrapManager {
 	private static void blind(LivingEntity target, ServerLevel level, long now) {
 		BLINDED.put(target.getUUID(), now + BLIND_TICKS);
 		if (target instanceof ServerPlayer player) {
-			ServerPlayNetworking.send(player, new WandPayloads.FlashBlind(BLIND_TICKS, FADE_TICKS));
+			// 仅向被闪到的目标玩家发白屏包（绝不给陷阱放置者发）；测试用无连接 ServerPlayer 时跳过网络发送。
+			if (player.connection != null) {
+				ServerPlayNetworking.send(player, new WandPayloads.FlashBlind(BLIND_TICKS, FADE_TICKS));
+			}
 			HolyCannonManager.interruptCasting(player, true);
 			SpellCastManager.interruptCasting(player);
-			player.sendSystemMessage(Component.translatable("message.aozhe.spell.flash_trap.triggered"));
+			if (player.connection != null) {
+				player.sendSystemMessage(Component.translatable("message.aozhe.spell.flash_trap.triggered"));
+			}
 		} else if (target instanceof net.minecraft.world.entity.Mob mob) {
 			mob.getNavigation().stop();
 			mob.setDeltaMovement(Vec3.ZERO);
@@ -142,6 +153,9 @@ public final class FlashTrapManager {
 			}
 			TRAPS.remove(trap);
 			for (LivingEntity target : hits) {
+				if (target.getUUID().equals(trap.ownerId)) {
+					continue;
+				}
 				blind(target, trap.level, now);
 			}
 			trap.level.playSound(null, trap.pos.x, trap.pos.y + 0.5, trap.pos.z, SoundEvents.FIREWORK_ROCKET_BLAST,

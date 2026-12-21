@@ -130,6 +130,21 @@ public final class AozheSelfCheck {
 		double other = ArcaneNoise.normalized(54321L, 100.0, -250.0, 384.0, 3, 0.5, 1.6);
 		check(failures, total, Math.abs(other - a1) > 0.0001, "different world seeds must give different fields");
 
+		// ---- 属性加点入口布局：生存背包必须放在面板外沿，不遮挡槽位；窄屏回退左侧 ----
+		int creativeX = com.zeroday.aozhe.client.AttributeEntryPlacement.x(false, 100, 195, 400);
+		check(failures, total, creativeX == 301 && creativeX >= 100 + 195 + 6,
+				"creative inventory attribute button must also sit outside the right edge of the 195px panel");
+		int survivalX = com.zeroday.aozhe.client.AttributeEntryPlacement.x(true, 100, 176, 400);
+		check(failures, total, survivalX == 282 && survivalX >= 100 + 176 + 6,
+				"survival inventory attribute button must sit outside the right edge of the 176px panel");
+		check(failures, total, survivalX + com.zeroday.aozhe.client.AttributeEntryPlacement.BUTTON_SIZE <= 398,
+				"survival inventory attribute button must stay inside the scaled screen");
+		int narrowX = com.zeroday.aozhe.client.AttributeEntryPlacement.x(true, 22, 176, 220);
+		check(failures, total, narrowX + com.zeroday.aozhe.client.AttributeEntryPlacement.BUTTON_SIZE <= 22,
+				"narrow survival inventory must fall back to the outside left edge");
+		check(failures, total, com.zeroday.aozhe.client.AttributeEntryPlacement.y(40) == 44,
+				"attribute entry button keeps topPos+4 vertically");
+
 		return new Result(total[0], List.copyOf(failures));
 	}
 

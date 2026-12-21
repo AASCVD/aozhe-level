@@ -63,6 +63,9 @@ public final class ElementResistanceRegistry {
 			return damage;
 		}
 		double multiplier = (1.0 - resistance / 100.0) * relation;
+		if (target instanceof net.minecraft.world.entity.player.Player player) {
+			multiplier *= 1.0 - com.zeroday.aozhe.armor.ArmorQualitySystem.elementalResistFraction(player);
+		}
 		return Math.max(0.0, damage * multiplier);
 	}
 

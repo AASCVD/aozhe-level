@@ -111,7 +111,42 @@ public final class SpecialAttrEngine {
 		if (save > 0.0 && ready(state, WandSpecialAttr.SAVE_GLIMMER, now)) {
 			factor *= 1.0 - Math.max(0.0, Math.min(50.0, save)) / 100.0;
 		}
+		// 扩展词条：法力节省族，仅取最高阶并受族上限约束
+		double extMana = extendedValue(data, WandSpecialAttr.FAM_MANA);
+		factor *= 1.0 - extMana / 100.0;
 		return Math.max(0.0, factor);
+	}
+
+	/** 扩展词条族当前生效值：同类多阶只取最高阶数值，并钳制到该族上限。 */
+	public static double extendedValue(WandData data, String family) {
+		if (data == null) {
+			return 0.0;
+		}
+		double best = 0.0;
+		String prefix = WandSpecialAttr.EXT_PREFIX + family + "_";
+		for (WandSpecialAttr attr : data.specialAttrs()) {
+			if (attr != null && attr.id() != null && attr.id().startsWith(prefix)) {
+				double v = WandSpecialAttr.defaultValue(attr.id());
+				if (v > best) {
+					best = v;
+				}
+			}
+		}
+		return Math.min(best, WandSpecialAttr.extendedFamilyCap(family));
+	}
+
+	private static double extendedValue(Set<String> attrs, String family, double cap) {
+		double best = 0.0;
+		String prefix = WandSpecialAttr.EXT_PREFIX + family + "_";
+		for (String id : attrs) {
+			if (id != null && id.startsWith(prefix)) {
+				double v = WandSpecialAttr.defaultValue(id);
+				if (v > best) {
+					best = v;
+				}
+			}
+		}
+		return Math.min(best, cap);
 	}
 
 	/** 施法提交时结算全部施法触发类特殊属性并返回本次施法运行时数据。 */
@@ -144,6 +179,16 @@ public final class SpecialAttrEngine {
 		boolean reactionProc = false;
 		boolean xpChantProc = false;
 		boolean hadRageAtStart = now < state.rageUntil;
+		// 扩展177条：按族取最高阶，单族有上限
+		double extDmg = extendedValue(attrs, WandSpecialAttr.FAM_DMG, WandSpecialAttr.EXT_CAPS[0]);
+		double extHeal = extendedValue(attrs, WandSpecialAttr.FAM_HEAL, WandSpecialAttr.EXT_CAPS[1]);
+		double extDuration = extendedValue(attrs, WandSpecialAttr.FAM_DURATION, WandSpecialAttr.EXT_CAPS[2]);
+		double extArea = extendedValue(attrs, WandSpecialAttr.FAM_AREA, WandSpecialAttr.EXT_CAPS[3]);
+		double extCd = extendedValue(attrs, WandSpecialAttr.FAM_CD, WandSpecialAttr.EXT_CAPS[4]);
+		double extSwift = extendedValue(attrs, WandSpecialAttr.FAM_SWIFT, WandSpecialAttr.EXT_CAPS[7]);
+		double extLowHp = extendedValue(attrs, WandSpecialAttr.FAM_LOWHP, WandSpecialAttr.EXT_CAPS[8]);
+		double extHighHp = extendedValue(attrs, WandSpecialAttr.FAM_HIGHP, WandSpecialAttr.EXT_CAPS[9]);
+		double extLowMana = extendedValue(attrs, WandSpecialAttr.FAM_LOWMANA, WandSpecialAttr.EXT_CAPS[11]);
 
 		if (attrs.contains(WandSpecialAttr.SAVE_GLIMMER) && ready(state, WandSpecialAttr.SAVE_GLIMMER, now)) {
 			startCooldown(state, WandSpecialAttr.SAVE_GLIMMER, now, 40);
@@ -299,6 +344,31 @@ public final class SpecialAttrEngine {
 		}
 		damage *= damageSpellMultiplier;
 		healing *= healSpellMultiplier;
+		// 扩展词条结算
+		damage *= 1.0 + extDmg / 100.0;
+		healing *= 1.0 + extHeal / 100.0;
+		duration *= 1.0 + extDuration / 100.0;
+		area *= 1.0 + extArea / 100.0;
+		cooldown *= 1.0 - extCd / 100.0;
+		if (projectile) {
+			projectileSpeed *= 1.0 + extSwift / 100.0;
+		}
+		double extHealthRatio = player.getMaxHealth() > 0.0F ? player.getHealth() / player.getMaxHealth() : 1.0;
+		if (extHealthRatio < 0.40) {
+			damage *= 1.0 + extLowHp / 100.0;
+		}
+		if (extHealthRatio > 0.70) {
+			double highFactor = 1.0 + extHighHp / 100.0;
+			damage *= highFactor;
+			healing *= highFactor;
+			duration *= highFactor;
+		}
+		com.zeroday.aozhe.AozhePlayerData extPlayerData = AozheLevelService.data(player);
+		double extMaxMana = AozheLevelService.maxMana(extPlayerData);
+		double extManaRatio = extMaxMana > 0.0 ? extPlayerData.mana / extMaxMana : 1.0;
+		if (extManaRatio < 0.20) {
+			damage *= 1.0 + extLowMana / 100.0;
+		}
 		// 自由属性点“法术伤害”：每点 +1 固定伤害，计入 runtime.flatDamageBonus 供各法术在倍率结算后相加
 		iceFlatBonus += AozheLevelService.spellDamageBonusFlat(AozheLevelService.data(player));
 		// 圣光炮【透支】：法术伤害 -90%（含固定加伤）
@@ -450,6 +520,10 @@ public final class SpecialAttrEngine {
 			if (attrs.contains(WandSpecialAttr.KILL_MANA) && !boss) {
 				double percent = Math.max(0.0, Math.min(50.0, runtime.wandData().special(WandSpecialAttr.KILL_MANA)));
 				AozheLevelService.addMana(caster, maxMana * percent / 100.0);
+			}
+			double extKillMana = extendedValue(runtime.wandData(), WandSpecialAttr.FAM_KILLMANA);
+			if (extKillMana > 0.0) {
+				AozheLevelService.addMana(caster, maxMana * extKillMana / 100.0);
 			}
 			if (runtime.bloodPactActive()) {
 				float refund = runtime.takeBloodRefund();

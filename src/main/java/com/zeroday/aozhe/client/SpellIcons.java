@@ -10,8 +10,8 @@ import net.minecraft.resources.Identifier;
  * 可通过 com.zeroday.aozhe.api.client.AozheClientApi.registerSpellIcon 覆盖或为第三方法术注册自定义图标。
  */
 final class SpellIcons {
-	private static final Identifier[] TEXTURE = new Identifier[26];
-	private static final Identifier[] TEXTURE_16 = new Identifier[26];
+	private static final Identifier[] TEXTURE = new Identifier[27];
+	private static final Identifier[] TEXTURE_16 = new Identifier[27];
 
 	static {
 		register(1, "rejuvenation");
@@ -39,6 +39,7 @@ final class SpellIcons {
 		register(23, "holy_cannon");
 		register(24, "holy_blessing");
 		register(25, "nature_burst");
+		register(26, "arcane_flight");
 	}
 
 	private SpellIcons() {
@@ -124,6 +125,9 @@ final class SpellIcons {
 		}
 		if (spellId.endsWith("nature_burst")) {
 			return 25;
+		}
+		if (spellId.endsWith("arcane_flight")) {
+			return 26;
 		}
 		return 5;
 	}

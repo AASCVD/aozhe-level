@@ -32,6 +32,8 @@ public final class FocusTableScreen extends AbstractContainerScreen<FocusTableMe
 	@Override
 	protected void init() {
 		super.init();
+		topPos = Math.max(0, topPos);
+		leftPos = Math.max(0, leftPos);
 		int buttonW = 94;
 		int buttonH = 18;
 		int buttonY = topPos + 20;

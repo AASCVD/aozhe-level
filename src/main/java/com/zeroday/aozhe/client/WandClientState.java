@@ -21,13 +21,23 @@ public final class WandClientState {
 	private WandClientState() {
 	}
 
-	public static void cycle(int slotCount, int delta) {
+	/** 按当前选中槽位循环移动，返回切换后的目标槽位（客户端 UI 立即反馈；最终以服务端回包为准）。 */
+	public static int cycle(int slotCount, int delta) {
 		int max = Math.max(1, slotCount);
-		int value = (selectedSlot + delta) % max;
-		if (value < 0) {
-			value += max;
-		}
-		selectedSlot = value;
+		selectedSlot = Math.floorMod(Math.floorMod(selectedSlot, max) + delta, max);
+		return selectedSlot;
+	}
+
+	/** 服务端权威选中槽位（切换法杖槽位/加入服务器时同步）。 */
+	public static void setSelectedSlot(int slot) {
+		selectedSlot = Math.max(0, slot);
+	}
+
+	/** 断开世界/回到标题界面时重置会话态：槽位回到 0，清冷却与吟唱残留，避免下一次进入世界沿用旧槽位。 */
+	public static void resetForSession(Minecraft minecraft) {
+		selectedSlot = 0;
+		clearCooldowns();
+		stopChantVisual(minecraft);
 	}
 
 	/** 服务端下发冷却：记录到客户端本地时钟，用于阻止冷却期间进入拉弓吟唱状态。 */
