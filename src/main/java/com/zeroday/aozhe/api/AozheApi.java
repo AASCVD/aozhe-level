@@ -599,4 +599,24 @@ public final class AozheApi {
 			ItemStack stack) {
 		return AozheWeaponApi.initializeArmorForPlayer(player, stack);
 	}
+
+	public static void registerSpecialAttribute(Identifier id, CustomSpecialAttribute attribute) {
+		AozheWeaponApi.registerSpecialAttribute(id, attribute);
+	}
+
+	public static boolean unregisterSpecialAttribute(Identifier id) {
+		return AozheWeaponApi.unregisterSpecialAttribute(id);
+	}
+
+	public static void addSpecialAttribute(ItemStack stack, Identifier id, double value) {
+		AozheWeaponApi.addSpecialAttribute(stack, id, value);
+	}
+
+	public static boolean removeSpecialAttribute(ItemStack stack, Identifier id) {
+		return AozheWeaponApi.removeSpecialAttribute(stack, id);
+	}
+
+	public static java.util.Map<Identifier, Double> getSpecialAttributes(ItemStack stack) {
+		return AozheWeaponApi.getSpecialAttributes(stack);
+	}
 }

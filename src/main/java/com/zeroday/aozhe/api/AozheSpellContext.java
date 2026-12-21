@@ -113,7 +113,9 @@ public final class AozheSpellContext {
 	public double scaleDamageWithWand(double baseDamage) {
 		double levelFactor = Math.pow(2.0, Math.max(0, internal.wandLevel() - 1));
 		double flat = internal.runtime() != null ? internal.runtime().flatDamageBonus() : 0.0;
-		return baseDamage * levelFactor * (1.0 + internal.spellPowerPercent() / 100.0) * damageMultiplier() + flat;
+		double result = baseDamage * levelFactor * (1.0 + internal.spellPowerPercent() / 100.0) * damageMultiplier() + flat;
+		return com.zeroday.aozhe.special.CustomSpecialAttributeRuntime.modifySpell(player(), player().getMainHandItem(),
+				spellId(), result);
 	}
 
 	/** 常用治疗缩放：基础值 × healingMultiplier()。 */

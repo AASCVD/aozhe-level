@@ -620,6 +620,7 @@ public final class MeleeAffixRuntime {
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			// 旧存档近战武器自动补写面板属性（每20t检查一次，避免自定义攻击修饰符ID遗留成蓝色额外词条）
 			if (now % 20 == 0) {
+				com.zeroday.aozhe.special.CustomSpecialAttributeRuntime.onPlayerTick(player);
 				for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
 					ItemStack invStack = player.getInventory().getItem(i);
 					if (MeleeWeaponSystem.isMeleeWeapon(invStack) && !MeleeWeaponSystem.isInitialized(invStack)) {

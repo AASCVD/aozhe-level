@@ -39,6 +39,12 @@ public final class ArmorQualityTooltip {
 			if (dr > 0.0) {
 				lines.add(Component.translatable("tooltip.aozhe.armor.dr", String.format(java.util.Locale.ROOT, "%.2f", dr)).withStyle(ChatFormatting.LIGHT_PURPLE));
 			}
+			com.zeroday.aozhe.api.AozheWeaponApi.getSpecialAttributes(stack).forEach((id, value) -> {
+				com.zeroday.aozhe.api.CustomSpecialAttribute attr = com.zeroday.aozhe.api.AozheWeaponApi.getSpecialAttribute(id);
+				if (attr != null) {
+					lines.add(Component.literal("◆ ").withStyle(ChatFormatting.GOLD).append(attr.displayName(id, value)));
+				}
+			});
 		});
 	}
 

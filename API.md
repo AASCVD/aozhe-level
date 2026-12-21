@@ -55,3 +55,37 @@ ArmorQualitySystem.Data data = AozheWeaponApi.initializeArmorForPlayer(serverPla
 ## 已有 API
 
 等级/经验/法力/属性点/公会/法术/技能/陷阱/元素克制等继续通过 `com.zeroday.aozhe.api.AozheApi` 访问，见 `src/main/java/com/zeroday/aozhe/api/`。
+
+## 其他模组自定义特殊属性（CustomSpecialAttribute）
+
+```java
+Identifier myAttr = AozheMod.id("my_mod_lifesteal");
+AozheApi.registerSpecialAttribute(myAttr, new CustomSpecialAttribute() {
+    @Override
+    public float modifyIncomingDamage(ServerPlayer p, ItemStack stack, double value, DamageSource src, float amount) {
+        return amount * (float) (1.0 - value * 0.01); // value=10 -> 减伤10%
+    }
+    @Override
+    public float modifyOutgoingDamage(ServerPlayer p, ItemStack stack, double value, LivingEntity target, DamageSource src, float amount) {
+        return amount * (float) (1.0 + value * 0.01);
+    }
+    @Override
+    public double modifySpellDamage(ServerPlayer p, ItemStack stack, double value, Identifier spellId, double amount) {
+        return amount;
+    }
+    @Override
+    public void onEquippedTick(ServerPlayer p, ItemStack stack, double value) { }
+});
+
+// 附着到任意武器/盔甲，value 为自定义倍率/百分比数值；工具栏自动显示 ◆
+AozheApi.addSpecialAttribute(weaponStack, myAttr, 15.0);
+AozheApi.removeSpecialAttribute(weaponStack, myAttr);
+Map<Identifier, Double> attrs = AozheApi.getSpecialAttributes(weaponStack);
+```
+
+- 受击：装备的头/胸/腿/脚/主手全部属性依次调用 `modifyIncomingDamage`（无视护甲伤害跳过）
+- 近战：主手近战最终伤害后调用 `modifyOutgoingDamage`
+- 法术：`AozheSpellContext.scaleDamageWithWand` 计算后调用 `modifySpellDamage`
+- 装备每 20 tick 调用一次 `onEquippedTick`
+- 显示：近战/盔甲 tooltip 自动追加 `◆` 属性名；默认读取语言键 `aozhe_custom.<namespace>.<path>`；可在 `displayName(Identifier,double)` 自定义文本
+- 未注册的属性 ID 或回调抛异常会被忽略，不影响其他属性

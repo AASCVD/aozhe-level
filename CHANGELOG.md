@@ -3,6 +3,17 @@
 
 ---
 
+## 0.4.38（2026-12-21，新增其他模组自定义特殊属性API，未同步远程，未发布）
+
+### 新增
+- 新增 `api/CustomSpecialAttribute` 接口：`onEquippedTick`、`modifyIncomingDamage`、`modifyOutgoingDamage`、`modifySpellDamage`、`displayName`。
+- `AozheWeaponApi` / `AozheApi` 新增 `registerSpecialAttribute`、`unregisterSpecialAttribute`、`addSpecialAttribute(stack,id,value)`、`removeSpecialAttribute`、`getSpecialAttributes`；数值存 CUSTOM_DATA `aozhe_custom_specials`，任意武器/盔甲可附着。
+- 新增 `special/CustomSpecialAttributeRuntime`：装备栏+主手受击/近战/法术/每20t回调分发，异常隔离；`ArmorIncomingReductionMixin` 接入受击修改，`MeleeWeaponSystem.modifyOutgoingDamage` 接入近战修改，`AozheSpellContext.scaleDamageWithWand` 接入法术修改，`MeleeAffixRuntime.tick` 每20t触发 `onEquippedTick`；`ArmorQualityTooltip`/`MeleeWeaponTooltip` 自动显示 ◆ 自定义属性名（默认语言键 `aozhe_custom.<ns>.<path>`）。
+- `API.md` 增加 CustomSpecialAttribute 注册/附着/回调/显示示例；自检新增注册→附着→读取→回调→移除→注销断言，`Aozhe selftest:292/292 passed`。
+- 构建：version=0.4.38；clean build并部署本地实例，打包release0.4.38。
+
+---
+
 ## 0.4.37（2026-12-21，新增外部模组武器接入等级体系注册API，未同步远程，未发布）
 
 ### 新增

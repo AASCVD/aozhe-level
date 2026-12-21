@@ -19,9 +19,7 @@ public abstract class ArmorIncomingReductionMixin {
 			return amount;
 		}
 		double dr = ArmorQualitySystem.damageReductionFraction(player);
-		if (dr <= 0.0) {
-			return amount;
-		}
-		return (float) (amount * (1.0 - dr));
+		float reduced = dr > 0.0 ? (float) (amount * (1.0 - dr)) : amount;
+		return com.zeroday.aozhe.special.CustomSpecialAttributeRuntime.modifyIncoming(player, source, reduced);
 	}
 }

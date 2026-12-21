@@ -31,6 +31,8 @@ import java.util.function.Predicate;
 public final class AozheWeaponApi {
 	private static final Map<Identifier, Predicate<ItemStack>> MELEE_WEAPONS = new LinkedHashMap<>();
 	private static final Map<Identifier, Predicate<ItemStack>> ARMOR_TYPES = new LinkedHashMap<>();
+	private static final Map<Identifier, CustomSpecialAttribute> SPECIAL_ATTRIBUTES = new LinkedHashMap<>();
+	private static final String CUSTOM_SPECIAL_TAG = "aozhe_custom_specials";
 
 	private AozheWeaponApi() {
 	}
@@ -150,5 +152,80 @@ public final class AozheWeaponApi {
 		int level = Math.max(1, AozheApi.getLevel(player));
 		ArmorQualitySystem.rollAndSave(stack, player.getRandom(), level);
 		return ArmorQualitySystem.get(stack);
+	}
+
+	// ===== 其他模组自定义特殊属性 =====
+
+	public static synchronized void registerSpecialAttribute(Identifier id, CustomSpecialAttribute attribute) {
+		SPECIAL_ATTRIBUTES.put(Objects.requireNonNull(id, "id"), Objects.requireNonNull(attribute, "attribute"));
+	}
+
+	public static synchronized boolean unregisterSpecialAttribute(Identifier id) {
+		return SPECIAL_ATTRIBUTES.remove(id) != null;
+	}
+
+	public static synchronized CustomSpecialAttribute getSpecialAttribute(Identifier id) {
+		return id == null ? null : SPECIAL_ATTRIBUTES.get(id);
+	}
+
+	public static synchronized Set<Identifier> getRegisteredSpecialAttributeIds() {
+		return Collections.unmodifiableSet(SPECIAL_ATTRIBUTES.keySet());
+	}
+
+	/** 给任意 ItemStack 附加自定义特殊属性数值（存 CUSTOM_DATA 的 aozhe_custom_specials 标签）。 */
+	public static void addSpecialAttribute(ItemStack stack, Identifier id, double value) {
+		if (stack == null || stack.isEmpty() || id == null || !Double.isFinite(value)) {
+			return;
+		}
+		net.minecraft.world.item.component.CustomData.update(
+				net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, root -> {
+					net.minecraft.nbt.CompoundTag tag = root.getCompound(CUSTOM_SPECIAL_TAG)
+							.orElseGet(net.minecraft.nbt.CompoundTag::new);
+					tag.putDouble(id.toString(), value);
+					root.put(CUSTOM_SPECIAL_TAG, tag);
+				});
+	}
+
+	public static boolean removeSpecialAttribute(ItemStack stack, Identifier id) {
+		if (stack == null || stack.isEmpty() || id == null) {
+			return false;
+		}
+		boolean[] removed = {false};
+		net.minecraft.world.item.component.CustomData.update(
+				net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, root -> {
+					net.minecraft.nbt.CompoundTag tag = root.getCompound(CUSTOM_SPECIAL_TAG).orElse(null);
+					if (tag != null && tag.contains(id.toString())) {
+						tag.remove(id.toString());
+						root.put(CUSTOM_SPECIAL_TAG, tag);
+						removed[0] = true;
+					}
+				});
+		return removed[0];
+	}
+
+	public static Map<Identifier, Double> getSpecialAttributes(ItemStack stack) {
+		Map<Identifier, Double> out = new LinkedHashMap<>();
+		if (stack == null || stack.isEmpty()) {
+			return out;
+		}
+		net.minecraft.world.item.component.CustomData custom = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+		if (custom == null) {
+			return out;
+		}
+		net.minecraft.nbt.CompoundTag root = custom.copyTag();
+		net.minecraft.nbt.CompoundTag tag = root.getCompound(CUSTOM_SPECIAL_TAG).orElse(null);
+		if (tag == null) {
+			return out;
+		}
+		for (String key : tag.keySet()) {
+			Identifier id = Identifier.tryParse(key);
+			if (id != null) {
+				double value = tag.getDouble(key).orElse(0.0);
+				if (Double.isFinite(value)) {
+					out.put(id, value);
+				}
+			}
+		}
+		return out;
 	}
 }

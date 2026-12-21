@@ -42,6 +42,12 @@ public final class MeleeWeaponTooltip {
 				lines.add(Component.translatable("tooltip.aozhe.melee.blessing", data.blessingPercent,
 						Component.translatable("element.aozhe." + data.blessingElement)).withStyle(ChatFormatting.GOLD));
 			}
+			com.zeroday.aozhe.api.AozheWeaponApi.getSpecialAttributes(stack).forEach((id, value) -> {
+				com.zeroday.aozhe.api.CustomSpecialAttribute attr = com.zeroday.aozhe.api.AozheWeaponApi.getSpecialAttribute(id);
+				if (attr != null) {
+					lines.add(Component.literal("◆ ").withStyle(ChatFormatting.GOLD).append(attr.displayName(id, value)));
+				}
+			});
 		});
 	}
 

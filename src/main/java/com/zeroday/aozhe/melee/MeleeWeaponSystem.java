@@ -280,7 +280,8 @@ public final class MeleeWeaponSystem {
 		if (!Double.isFinite(dmg) || dmg <= 0.0) {
 			return 0.0F;
 		}
-		return (float) Math.min(Float.MAX_VALUE, dmg);
+		float result = (float) Math.min(Float.MAX_VALUE, dmg);
+		return com.zeroday.aozhe.special.CustomSpecialAttributeRuntime.modifyOutgoing(player, target, source, result);
 	}
 
 	/** 测试命令专用：钻石剑，Lv.10 固定，传奇(RELIC)品质，全部200词条，全部15种元素攻击，附60%自然元素祝福。 */

@@ -132,6 +132,27 @@ public final class MeleeWeaponSelfCheck {
 		check(failures, total, !externalBefore && externalRegistered && externalInitialized
 						&& !MeleeWeaponSystem.isMeleeWeapon(externalWeapon),
 				"external mod weapon registry: predicate -> recognized/initialized/attributes applied, unregister restores");
+		// 外部自定义特殊属性API：注册回调、附着数值、读取/移除
+		net.minecraft.resources.Identifier customAttrId = com.zeroday.aozhe.AozheMod.id("selftest_custom_special");
+		com.zeroday.aozhe.api.CustomSpecialAttribute customAttr = new com.zeroday.aozhe.api.CustomSpecialAttribute() {
+			@Override
+			public float modifyIncomingDamage(net.minecraft.server.level.ServerPlayer p, ItemStack s, double v,
+					net.minecraft.world.damagesource.DamageSource src, float amt) {
+				return amt * (float) v;
+			}
+		};
+		com.zeroday.aozhe.api.AozheWeaponApi.registerSpecialAttribute(customAttrId, customAttr);
+		ItemStack customStack = new ItemStack(Items.STICK);
+		com.zeroday.aozhe.api.AozheWeaponApi.addSpecialAttribute(customStack, customAttrId, 0.5);
+		java.util.Map<net.minecraft.resources.Identifier, Double> attached = com.zeroday.aozhe.api.AozheWeaponApi.getSpecialAttributes(customStack);
+		boolean customOk = com.zeroday.aozhe.api.AozheWeaponApi.getSpecialAttribute(customAttrId) == customAttr
+				&& near(attached.getOrDefault(customAttrId, -1.0), 0.5)
+				&& near(customAttr.modifyIncomingDamage(null, customStack, 0.5, null, 100.0F), 50.0);
+		com.zeroday.aozhe.api.AozheWeaponApi.removeSpecialAttribute(customStack, customAttrId);
+		customOk &= com.zeroday.aozhe.api.AozheWeaponApi.getSpecialAttributes(customStack).isEmpty()
+				&& com.zeroday.aozhe.api.AozheWeaponApi.unregisterSpecialAttribute(customAttrId);
+		check(failures, total, customOk,
+				"external custom special attribute registry: register -> attach value -> read -> callback -> remove -> unregister");
 
 		// 等级：每级+1.3、无上限
 		MeleeWeaponData data = new MeleeWeaponData();
