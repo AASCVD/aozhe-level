@@ -38,6 +38,7 @@ import com.zeroday.aozhe.spell.HolyCannonSpell;
 import com.zeroday.aozhe.spell.HolyBlessingSpell;
 import com.zeroday.aozhe.spell.NatureBurstSpell;
 import com.zeroday.aozhe.spell.ArcaneFlightSpell;
+import com.zeroday.aozhe.spell.UtilitySpells;
 import com.zeroday.aozhe.wand.WandComponents;
 import com.zeroday.aozhe.wand.WandData;
 import com.zeroday.aozhe.wand.WandItem;
@@ -184,6 +185,30 @@ public final class WandSpellScreen extends Screen {
 		if (ArcaneFlightSpell.ID.equals(id)) {
 			return new SpellStyle(0xFFAFCBFF, 0xFF3B3A8F, 0xFFEAF4FF, 26,
 					"spell.aozhe.arcane_flight.tag", "spell.aozhe.arcane_flight.stats", "spell.aozhe.arcane_flight.desc");
+		}
+		if (UtilitySpells.FEATHER_FALL_ID.equals(id)) {
+			return new SpellStyle(0xFFB8F2FF, 0xFF2A5C7A, 0xFFE8FBFF, 27,
+					"spell.aozhe.feather_fall.tag", "spell.aozhe.feather_fall.stats", "spell.aozhe.feather_fall.desc");
+		}
+		if (UtilitySpells.WATER_STRIDE_ID.equals(id)) {
+			return new SpellStyle(0xFF8EE0FF, 0xFF1E4A8A, 0xFFE0F6FF, 28,
+					"spell.aozhe.water_stride.tag", "spell.aozhe.water_stride.stats", "spell.aozhe.water_stride.desc");
+		}
+		if (UtilitySpells.CRAFTSMAN_BLESSING_ID.equals(id)) {
+			return new SpellStyle(0xFFFFD27F, 0xFF7A4A16, 0xFFFFF1D6, 29,
+					"spell.aozhe.craftsman_blessing.tag", "spell.aozhe.craftsman_blessing.stats", "spell.aozhe.craftsman_blessing.desc");
+		}
+		if (UtilitySpells.MENDING_RAIN_ID.equals(id)) {
+			return new SpellStyle(0xFF9BFFC0, 0xFF1F5A3A, 0xFFE4FFEE, 30,
+					"spell.aozhe.mending_rain.tag", "spell.aozhe.mending_rain.stats", "spell.aozhe.mending_rain.desc");
+		}
+		if (UtilitySpells.ORE_SENSE_ID.equals(id)) {
+			return new SpellStyle(0xFFFFE08A, 0xFF5A4416, 0xFFFFF6D8, 31,
+					"spell.aozhe.ore_sense.tag", "spell.aozhe.ore_sense.stats", "spell.aozhe.ore_sense.desc");
+		}
+		if (UtilitySpells.ARCANE_SIGHT_ID.equals(id)) {
+			return new SpellStyle(0xFFD0AFFF, 0xFF3A2060, 0xFFF2E6FF, 32,
+					"spell.aozhe.arcane_sight.tag", "spell.aozhe.arcane_sight.stats", "spell.aozhe.arcane_sight.desc");
 		}
 		return new SpellStyle(0xFF9A8CFF, 0xFF3A2F66, 0xFFD6CEFF, 5,
 				"spell.aozhe.custom.tag", "spell.aozhe.custom.stats", "spell.aozhe.custom.desc");
@@ -532,6 +557,24 @@ public final class WandSpellScreen extends Screen {
 		} else if (ArcaneFlightSpell.ID.equals(spell.id())) {
 			effectLine = Component.translatable("screen.aozhe.spell_effect_arcane_flight");
 			effectColor = 0xFFBFD8FF;
+		} else if (UtilitySpells.FEATHER_FALL_ID.equals(spell.id())) {
+			effectLine = Component.translatable("screen.aozhe.spell_effect_feather_fall");
+			effectColor = 0xFFB8F2FF;
+		} else if (UtilitySpells.WATER_STRIDE_ID.equals(spell.id())) {
+			effectLine = Component.translatable("screen.aozhe.spell_effect_water_stride");
+			effectColor = 0xFF8EE0FF;
+		} else if (UtilitySpells.CRAFTSMAN_BLESSING_ID.equals(spell.id())) {
+			effectLine = Component.translatable("screen.aozhe.spell_effect_craftsman_blessing");
+			effectColor = 0xFFFFD27F;
+		} else if (UtilitySpells.MENDING_RAIN_ID.equals(spell.id())) {
+			effectLine = Component.translatable("screen.aozhe.spell_effect_mending_rain");
+			effectColor = 0xFF9BFFC0;
+		} else if (UtilitySpells.ORE_SENSE_ID.equals(spell.id())) {
+			effectLine = Component.translatable("screen.aozhe.spell_effect_ore_sense");
+			effectColor = 0xFFFFE08A;
+		} else if (UtilitySpells.ARCANE_SIGHT_ID.equals(spell.id())) {
+			effectLine = Component.translatable("screen.aozhe.spell_effect_arcane_sight");
+			effectColor = 0xFFD0AFFF;
 		} else if (HolyCannonSpell.ID.equals(spell.id())) {
 			double flatImm = Math.min(HolyCannonSpell.FLAT_CAP, HolyCannonSpell.BASE_FLAT_IMMEDIATE * damageMult + flatSpellBonus);
 			double pctImm = Math.min(HolyCannonSpell.PERCENT_CAP, HolyCannonSpell.BASE_PERCENT_IMMEDIATE * damageMult) * 100.0;

@@ -3,7 +3,7 @@
 A Minecraft **26.3 Fabric** RPG, elemental magic, nature adventure and guild mod.  
 Author: **Zero-Day** · License: **MIT**
 
-> 当前版本：`0.4.39`（本地开发版，尚未同步到平台或 GitHub）
+> 当前版本：`0.4.40`（本地开发版，尚未同步到平台或 GitHub）
 
 ## Features
 
@@ -54,7 +54,7 @@ export JAVA_HOME=/path/to/jdk-25
 ./gradlew build
 ```
 
-Output: `build/libs/aozhe-0.4.39.jar`.
+Output: `build/libs/aozhe-0.4.40.jar`.
 
 Development server/client:
 

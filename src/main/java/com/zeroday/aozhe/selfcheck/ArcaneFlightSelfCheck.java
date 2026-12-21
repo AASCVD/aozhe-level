@@ -4,6 +4,7 @@ import com.zeroday.aozhe.item.SkillBookItem;
 import com.zeroday.aozhe.loot.ChestLootManager;
 import com.zeroday.aozhe.spell.ArcaneFlightManager;
 import com.zeroday.aozhe.spell.ArcaneFlightSpell;
+import net.minecraft.resources.Identifier;
 import com.zeroday.aozhe.spell.LearnedSpell;
 import com.zeroday.aozhe.spell.SkillBookData;
 import com.zeroday.aozhe.spell.Spell;
@@ -112,6 +113,18 @@ public final class ArcaneFlightSelfCheck {
 		check(failures, total, SpellRegistry.all().stream()
 				.filter(spell2 -> spell2.canBeMobCarried())
 				.noneMatch(spell2 -> ArcaneFlightSpell.ID.equals(spell2.id())), "arcane_flight must be absent from mob-carryable spell pool");
+		Identifier[] utilityIds = {com.zeroday.aozhe.spell.UtilitySpells.FEATHER_FALL_ID,
+				com.zeroday.aozhe.spell.UtilitySpells.WATER_STRIDE_ID,
+				com.zeroday.aozhe.spell.UtilitySpells.CRAFTSMAN_BLESSING_ID,
+				com.zeroday.aozhe.spell.UtilitySpells.MENDING_RAIN_ID,
+				com.zeroday.aozhe.spell.UtilitySpells.ORE_SENSE_ID,
+				com.zeroday.aozhe.spell.UtilitySpells.ARCANE_SIGHT_ID};
+		boolean utilityOk = true;
+		for (Identifier uid : utilityIds) {
+			Spell us = SpellRegistry.get(uid);
+			if (us == null || us.canBeMobCarried() || us.baseManaCost() <= 0.0) utilityOk = false;
+		}
+		check(failures, total, utilityOk, "six utility spells registered with non-zero mana and excluded from mob carry pool");
 
 		return new AozheSelfCheck.Result(total[0], List.copyOf(failures));
 	}

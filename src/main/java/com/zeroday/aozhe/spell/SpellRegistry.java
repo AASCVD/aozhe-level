@@ -53,6 +53,12 @@ public final class SpellRegistry {
 		register(new HolyBlessingSpell());
 		register(new NatureBurstSpell());
 		register(new ArcaneFlightSpell());
+		register(new UtilitySpells.FeatherFallSpell());
+		register(new UtilitySpells.WaterStrideSpell());
+		register(new UtilitySpells.CraftsmanBlessingSpell());
+		register(new UtilitySpells.MendingRainSpell());
+		register(new UtilitySpells.OreSenseSpell());
+		register(new UtilitySpells.ArcaneSightSpell());
 	}
 
 	public static Component displayName(String spellId) {
