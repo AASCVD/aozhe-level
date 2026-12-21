@@ -266,6 +266,8 @@ public final class ArmorQualitySystem {
 		Data data = roll(random, sourceLevel);
 		save(stack, data);
 		applyAttributes(stack);
+		com.zeroday.aozhe.api.AozheWeaponApi.rollCustomAffixes(stack,
+				com.zeroday.aozhe.api.AozheWeaponApi.AffixPool.ARMOR, data.quality.ordinal(), random);
 	}
 
 	public static void initializeCrafted(ServerPlayer player, ItemStack stack) {

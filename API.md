@@ -89,3 +89,50 @@ Map<Identifier, Double> attrs = AozheApi.getSpecialAttributes(weaponStack);
 - 装备每 20 tick 调用一次 `onEquippedTick`
 - 显示：近战/盔甲 tooltip 自动追加 `◆` 属性名；默认读取语言键 `aozhe_custom.<namespace>.<path>`；可在 `displayName(Identifier,double)` 自定义文本
 - 未注册的属性 ID 或回调抛异常会被忽略，不影响其他属性
+
+## 完整扩展接口（0.4.39）
+
+```java
+// 1) 等级/经验/祭坛/属性点精确写入
+AozheApi.setLevel(player, 50);
+AozheApi.setExp(player, 1234.5);
+AozheApi.setAltarTier(player, 7);
+AozheApi.setAttributePoints(player, AozheApi.ATTR_SPELL_DAMAGE, 20);
+AozheApi.addAttributePoints(player, AozheApi.ATTR_HEALTH, 5);
+
+// 2) 自定义随机词条池（MELEE / ARMOR / WAND）
+AozheApi.registerCustomAffix(AozheWeaponApi.AffixPool.MELEE,
+        AozheMod.id("my_burn"), 20.0, 3, 12.0, myCustomSpecialAttribute);
+// weight 为相对权重，total/(total+100) 为出现概率；每件最多1条；minQualityOrdinal 0..7
+AozheApi.unregisterCustomAffix(AozheWeaponApi.AffixPool.MELEE, AozheMod.id("my_burn"));
+
+// 3) 外部法杖物品类型（必须实例化/继承 WandItem）
+AozheApi.registerWandType(AozheMod.id("my_wand"), MyModItems.MY_WAND);
+ItemStack wand = AozheApi.createRegisteredWand(AozheMod.id("my_wand"), WandQuality.RARE, 10, random);
+
+// 4) 全局事件
+AozheApi.onLevelUp(e -> {});
+AozheApi.onAltarUpgrade(e -> {});
+AozheApi.onSpellCast(e -> {});
+AozheApi.onMeleeHit(e -> {});
+AozheApi.onKill(e -> {});
+AozheApi.onLootGenerate(e -> {});
+
+// 5) 怪物等级/Boss/经验扩展
+AozheApi.registerBossType(EntityType.WARDEN);
+AozheApi.setKillXpMultiplier(EntityType.WARDEN, 3.0);
+AozheApi.setMobLevelBonus(EntityType.ZOMBIE, 5);
+AozheApi.setMobLevel(mob, 30);
+
+// 6) 公会扩展
+AozheApi.setGuildShield(guildId, 100_000_000, 100_000_000);
+AozheApi.setGuildCore(guildId, 50_000_000, 50_000_000);
+AozheApi.setGuildHalfSize(guildId, 60);
+AozheApi.setGuildAntiCheatById(guildId, false);
+
+// 7) 自定义 VFX（服务端广播；客户端渲染回调）
+AozheClientApi.registerSpellVfx(AozheMod.id("my_vfx"), (level, x, y, z) -> { /* 渲染/粒子 */ });
+AozheApi.spawnCustomVfx(level, pos, AozheMod.id("my_vfx"));
+```
+
+自定义属性/词条会自动显示在近战/法杖/盔甲悬浮侧栏（◆ 行）与 tooltip；词条池随机附加会写入 `aozhe_custom_specials` 并触发全部回调。

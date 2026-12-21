@@ -3,6 +3,21 @@
 
 ---
 
+## 0.4.39（2026-12-21，补全扩展API缺口：事件/词条池/法杖类型/VFX/怪物/公会/写入接口，未同步远程，未发布）
+
+### 新增
+- 写入接口：`AozheApi.setLevel/setExp/setAltarTier/setAttributePoints/addAttributePoints`。
+- 随机词条池：`AozheApi.registerCustomAffix(AffixPool.MELEE/ARMOR/WAND,id,weight,minQualityOrdinal,defaultValue,attribute)`、`unregisterCustomAffix`、`getRegisteredCustomAffixIds`；`rollCustomAffixes` 接入近战/盔甲/法杖创建；自定义属性出现在 MeleeAffixPanel 侧栏与 tooltip。
+- 外部法杖类型：`registerWandType(id, WandItem)`、`unregisterWandType`、`getRegisteredWandTypeIds`、`createRegisteredWand(id,quality,level,random)`。
+- 事件API `AozheEventApi`：`onLevelUp/onAltarUpgrade/onSpellCast/onMeleeHit/onKill/onLootGenerate`，接入 AozheLevelService、AltarService、SpellCastManager、MeleeWeaponSystem、AozheEvents.afterDeath、initializeDropWeapon；异常隔离。
+- 怪物API `AozheMobApi`：自定义Boss类型、击杀经验倍率、怪物刷新等级加成、读写怪物等级；`AozheMobLeveling.isBoss` 与 assignLevel、击杀经验结算接入。
+- VFX API：`CustomVfxPayload` 网络包（clientboundPlay）、`AozheVfxApi.spawn(level,pos,id)` 64格广播；`AozheClientApi.registerSpellVfx(id, SpellVfxRenderer)` + AozheClientMod 接收回调 `onVfx(ClientLevel,x,y,z)`。
+- 公会API：`setGuildShield/setGuildCore/setGuildHalfSize/setGuildAntiCheatById`。
+- API.md 补齐0.4.39完整示例；自检新增自定义词条池随机roll+怪物Boss/经验倍率断言，Aozhe selftest:293/293 passed。
+- 构建：version=0.4.39；clean build并部署本地实例，打包release0.4.39。
+
+---
+
 ## 0.4.38（2026-12-21，新增其他模组自定义特殊属性API，未同步远程，未发布）
 
 ### 新增

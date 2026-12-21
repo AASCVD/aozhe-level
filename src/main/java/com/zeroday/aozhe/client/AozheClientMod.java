@@ -161,6 +161,16 @@ public final class AozheClientMod implements ClientModInitializer {
 				(payload, context) -> context.client().execute(() -> GuildMedalScreen.receive(payload)));
 		ClientPlayNetworking.registerGlobalReceiver(WandPayloads.SlotSelected.TYPE,
 				(payload, context) -> context.client().execute(() -> WandClientState.setSelectedSlot(payload.slot())));
+		ClientPlayNetworking.registerGlobalReceiver(com.zeroday.aozhe.network.CustomVfxPayload.TYPE,
+				(payload, context) -> context.client().execute(() -> {
+					if (context.client().level == null) return;
+					com.zeroday.aozhe.api.client.SpellVfxRenderer renderer =
+							com.zeroday.aozhe.api.client.AozheClientApi.getSpellVfx(payload.id().toString());
+					if (renderer != null) {
+						try { renderer.onVfx(context.client().level, payload.x(), payload.y(), payload.z()); }
+						catch (RuntimeException ignored) {}
+					}
+				}));
 		// Alt + 滚轮：切换法杖法术槽并拦截默认快捷栏滚动
 		ClientHotbarScrollEvents.ALLOW.register((inventory, selected, newSelected, scrollX, scrollY) -> {
 			Minecraft minecraft = Minecraft.getInstance();

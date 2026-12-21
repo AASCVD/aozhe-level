@@ -92,6 +92,8 @@ public final class MeleeWeaponSystem {
 		MeleeWeaponData data = rollData(random, sourceLevel, affinity, canGainInnateElement(stack));
 		data.save(stack);
 		applyAttributes(stack);
+		com.zeroday.aozhe.api.AozheWeaponApi.rollCustomAffixes(stack,
+				com.zeroday.aozhe.api.AozheWeaponApi.AffixPool.MELEE, data.quality.ordinal(), random);
 		return data;
 	}
 
@@ -192,6 +194,7 @@ public final class MeleeWeaponSystem {
 			mobLevel = AozheMobLeveling.getOrAssignLevel(m, level);
 		}
 		rollAndSave(stack, random, mobLevel, nativeElement(stack));
+		com.zeroday.aozhe.api.AozheEventApi.fireLootGenerate(stack, mobLevel, "mob_drop");
 	}
 
 	/** 玩家合成台取出武器：品质按掉落概率，等级跟随玩家等级-5或同步，高品质强制同步。 */
@@ -281,7 +284,9 @@ public final class MeleeWeaponSystem {
 			return 0.0F;
 		}
 		float result = (float) Math.min(Float.MAX_VALUE, dmg);
-		return com.zeroday.aozhe.special.CustomSpecialAttributeRuntime.modifyOutgoing(player, target, source, result);
+		float finalDamage = com.zeroday.aozhe.special.CustomSpecialAttributeRuntime.modifyOutgoing(player, target, source, result);
+		com.zeroday.aozhe.api.AozheEventApi.fireMeleeHit(player, target, finalDamage);
+		return finalDamage;
 	}
 
 	/** 测试命令专用：钻石剑，Lv.10 固定，传奇(RELIC)品质，全部200词条，全部15种元素攻击，附60%自然元素祝福。 */

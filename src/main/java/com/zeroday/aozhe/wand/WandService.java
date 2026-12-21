@@ -131,6 +131,8 @@ public final class WandService {
 			data = data.withLevel(level);
 		}
 		WandComponents.set(stack, data);
+		com.zeroday.aozhe.api.AozheWeaponApi.rollCustomAffixes(stack,
+				com.zeroday.aozhe.api.AozheWeaponApi.AffixPool.WAND, data.quality(), random);
 		return stack;
 	}
 

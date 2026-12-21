@@ -239,10 +239,12 @@ public final class AozheEvents {
 				int mobLevel = AozheMobLeveling.getOrAssignLevel(mob, serverLevel);
 				double xp = AozheMobLeveling.computeKillXp(mob, mobLevel);
 				xp *= SpecialAttrEngine.consumeSpellKillXpMultiplier(entity);
+				xp *= com.zeroday.aozhe.api.AozheMobApi.getKillXpMultiplier(mob.getType());
 				if (xp > 0.0) {
 					AozheLevelService.addExp(serverKiller, xp);
 				}
 				com.zeroday.aozhe.entity.AozheOrbEntities.onHighManaMobKilled(serverLevel, mob, mobLevel);
+				com.zeroday.aozhe.api.AozheEventApi.fireKill(serverKiller, entity, mobLevel, xp);
 			}
 		}
 	}

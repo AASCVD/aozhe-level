@@ -29,9 +29,14 @@ import java.util.function.Predicate;
  * 盔甲默认已涵盖所有带 EQUIPPABLE 四部位组件的物品；特殊自定义判定可用 {@link #registerArmorType}。
  */
 public final class AozheWeaponApi {
+	public enum AffixPool { MELEE, ARMOR, WAND }
+	private record CustomAffix(Identifier id, double weight, int minQualityOrdinal, double defaultValue, CustomSpecialAttribute attribute) {}
+	private record WandType(Identifier id, net.minecraft.world.item.Item item) {}
 	private static final Map<Identifier, Predicate<ItemStack>> MELEE_WEAPONS = new LinkedHashMap<>();
 	private static final Map<Identifier, Predicate<ItemStack>> ARMOR_TYPES = new LinkedHashMap<>();
 	private static final Map<Identifier, CustomSpecialAttribute> SPECIAL_ATTRIBUTES = new LinkedHashMap<>();
+	private static final Map<AffixPool, Map<Identifier, CustomAffix>> CUSTOM_AFFIXES = new java.util.EnumMap<>(AffixPool.class);
+	private static final Map<Identifier, WandType> WAND_TYPES = new LinkedHashMap<>();
 	private static final String CUSTOM_SPECIAL_TAG = "aozhe_custom_specials";
 
 	private AozheWeaponApi() {
@@ -137,6 +142,98 @@ public final class AozheWeaponApi {
 
 	public static synchronized Set<Identifier> getRegisteredArmorTypeIds() {
 		return Collections.unmodifiableSet(ARMOR_TYPES.keySet());
+	}
+
+	// ===== 自定义可随机词条池 =====
+
+	/** 注册可进入随机roll池的自定义词条；weight为相对权重(总和/100为出现概率)，minQualityOrdinal为最低品质序号(0..7)。 */
+	public static synchronized void registerCustomAffix(AffixPool pool, Identifier id, double weight,
+			int minQualityOrdinal, double defaultValue, CustomSpecialAttribute attribute) {
+		Objects.requireNonNull(pool, "pool");
+		Objects.requireNonNull(id, "id");
+		Objects.requireNonNull(attribute, "attribute");
+		if (!(weight > 0.0) || !Double.isFinite(weight)) throw new IllegalArgumentException("weight must be finite and > 0");
+		if (!Double.isFinite(defaultValue)) throw new IllegalArgumentException("defaultValue must be finite");
+		CUSTOM_AFFIXES.computeIfAbsent(pool, k -> new LinkedHashMap<>())
+				.put(id, new CustomAffix(id, weight, Math.max(0, Math.min(7, minQualityOrdinal)), defaultValue, attribute));
+		SPECIAL_ATTRIBUTES.put(id, attribute);
+	}
+
+	public static synchronized boolean unregisterCustomAffix(AffixPool pool, Identifier id) {
+		Map<Identifier, CustomAffix> m = CUSTOM_AFFIXES.get(pool);
+		return m != null && m.remove(id) != null;
+	}
+
+	public static synchronized Set<Identifier> getRegisteredCustomAffixIds(AffixPool pool) {
+		Map<Identifier, CustomAffix> m = CUSTOM_AFFIXES.get(pool);
+		return m == null ? Set.of() : Collections.unmodifiableSet(new java.util.LinkedHashSet<>(m.keySet()));
+	}
+
+	/** 内部/扩展：按池与品质随机附加最多1条自定义词条到物品（异常隔离）。 */
+	public static void rollCustomAffixes(ItemStack stack, AffixPool pool, int qualityOrdinal, RandomSource random) {
+		if (stack == null || stack.isEmpty() || random == null) return;
+		java.util.List<CustomAffix> eligible = new java.util.ArrayList<>();
+		double total = 0.0;
+		synchronized (AozheWeaponApi.class) {
+			Map<Identifier, CustomAffix> m = CUSTOM_AFFIXES.get(pool);
+			if (m != null) {
+				for (CustomAffix a : m.values()) {
+					if (qualityOrdinal >= a.minQualityOrdinal() && a.weight() > 0.0) {
+						eligible.add(a);
+						total += a.weight();
+					}
+				}
+			}
+		}
+		if (eligible.isEmpty()) return;
+		double chance = total / (total + 100.0);
+		if (random.nextDouble() >= chance) return;
+		double pick = random.nextDouble() * total;
+		for (CustomAffix a : eligible) {
+			pick -= a.weight();
+			if (pick <= 0.0) {
+				addSpecialAttribute(stack, a.id(), a.defaultValue());
+				return;
+			}
+		}
+	}
+
+	// ===== 外部法杖物品类型 =====
+
+	/** 注册外部模组法杖物品（必须继承/实例化 WandItem；自动接入施法、聚法台、词条面板与组件）。 */
+	public static synchronized void registerWandType(Identifier id, net.minecraft.world.item.Item item) {
+		Objects.requireNonNull(id, "id");
+		if (!(item instanceof com.zeroday.aozhe.wand.WandItem)) {
+			throw new IllegalArgumentException("External wand item must extend com.zeroday.aozhe.wand.WandItem");
+		}
+		WAND_TYPES.put(id, new WandType(id, item));
+	}
+
+	public static synchronized boolean unregisterWandType(Identifier id) {
+		return WAND_TYPES.remove(id) != null;
+	}
+
+	public static synchronized Set<Identifier> getRegisteredWandTypeIds() {
+		return Collections.unmodifiableSet(new java.util.LinkedHashSet<>(WAND_TYPES.keySet()));
+	}
+
+	public static synchronized boolean isRegisteredWandItem(ItemStack stack) {
+		if (stack == null || stack.isEmpty()) return false;
+		for (WandType t : WAND_TYPES.values()) if (stack.is(t.item())) return true;
+		return false;
+	}
+
+	public static ItemStack createRegisteredWand(Identifier id, com.zeroday.aozhe.wand.WandQuality quality,
+			int level, RandomSource random) {
+		WandType t;
+		synchronized (AozheWeaponApi.class) { t = WAND_TYPES.get(id); }
+		if (t == null) throw new IllegalArgumentException("Unknown wand type: " + id);
+		ItemStack stack = new ItemStack(t.item());
+		com.zeroday.aozhe.wand.WandData data = com.zeroday.aozhe.wand.WandRoller.roll(random, quality);
+		if (level > 1) data = data.withLevel(Math.max(1, level));
+		com.zeroday.aozhe.wand.WandComponents.set(stack, data);
+		rollCustomAffixes(stack, AffixPool.WAND, quality.ordinal(), random);
+		return stack;
 	}
 
 	public static ArmorQualitySystem.Data getArmorData(ItemStack stack) {

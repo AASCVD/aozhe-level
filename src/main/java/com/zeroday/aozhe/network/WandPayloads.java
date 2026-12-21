@@ -304,6 +304,7 @@ public final class WandPayloads {
 		PayloadTypeRegistry.clientboundPlay().register(FlashBlind.TYPE, FlashBlind.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(HolyCannonState.TYPE, HolyCannonState.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(SlotSelected.TYPE, SlotSelected.STREAM_CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(com.zeroday.aozhe.network.CustomVfxPayload.TYPE, com.zeroday.aozhe.network.CustomVfxPayload.STREAM_CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(SelectSlot.TYPE, SelectSlot.STREAM_CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(CastSpell.TYPE, CastSpell.STREAM_CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(InstallSpell.TYPE, InstallSpell.STREAM_CODEC);

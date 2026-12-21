@@ -322,6 +322,7 @@ public final class SpellCastManager {
 		}
 		try {
 			spell.execute(new SpellCastContext(player, wandLevel, spellPowerPercent, healBonus, bladeBonus, runtime));
+			com.zeroday.aozhe.api.AozheEventApi.fireSpellCast(player, spellId);
 		} catch (RuntimeException ex) {
 			AozheMod.LOGGER.error("Spell {} execution failed: {}", spellId, ex.toString());
 		}

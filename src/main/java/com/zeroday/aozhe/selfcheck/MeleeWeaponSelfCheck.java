@@ -153,6 +153,25 @@ public final class MeleeWeaponSelfCheck {
 				&& com.zeroday.aozhe.api.AozheWeaponApi.unregisterSpecialAttribute(customAttrId);
 		check(failures, total, customOk,
 				"external custom special attribute registry: register -> attach value -> read -> callback -> remove -> unregister");
+		// 自定义词条池 / 怪物扩展API
+		net.minecraft.resources.Identifier affixId = com.zeroday.aozhe.AozheMod.id("selftest_pool_affix");
+		com.zeroday.aozhe.api.AozheWeaponApi.registerCustomAffix(com.zeroday.aozhe.api.AozheWeaponApi.AffixPool.MELEE,
+				affixId, 1.0E9, 0, 7.5, customAttr);
+		ItemStack affixStack = new ItemStack(Items.STICK);
+		com.zeroday.aozhe.api.AozheWeaponApi.rollCustomAffixes(affixStack,
+				com.zeroday.aozhe.api.AozheWeaponApi.AffixPool.MELEE, 7, RandomSource.create(7L));
+		boolean affixOk = near(com.zeroday.aozhe.api.AozheWeaponApi.getSpecialAttributes(affixStack)
+				.getOrDefault(affixId, -1.0), 7.5)
+				&& com.zeroday.aozhe.api.AozheWeaponApi.unregisterCustomAffix(
+						com.zeroday.aozhe.api.AozheWeaponApi.AffixPool.MELEE, affixId);
+		com.zeroday.aozhe.api.AozheMobApi.registerBossType(com.zeroday.aozhe.entity.AozheIceDemonEntities.ICE_DEMON);
+		boolean bossOk = com.zeroday.aozhe.AozheMobLeveling.isBoss(com.zeroday.aozhe.entity.AozheIceDemonEntities.ICE_DEMON);
+		com.zeroday.aozhe.api.AozheMobApi.setKillXpMultiplier(com.zeroday.aozhe.entity.AozheIceDemonEntities.ICE_DEMON, 2.5);
+		bossOk &= near(com.zeroday.aozhe.api.AozheMobApi.getKillXpMultiplier(com.zeroday.aozhe.entity.AozheIceDemonEntities.ICE_DEMON), 2.5);
+		com.zeroday.aozhe.api.AozheMobApi.setKillXpMultiplier(com.zeroday.aozhe.entity.AozheIceDemonEntities.ICE_DEMON, 1.0);
+		com.zeroday.aozhe.api.AozheMobApi.unregisterBossType(com.zeroday.aozhe.entity.AozheIceDemonEntities.ICE_DEMON);
+		check(failures, total, affixOk && bossOk,
+				"custom affix pool roll + mob boss/xp multiplier extension APIs");
 
 		// 等级：每级+1.3、无上限
 		MeleeWeaponData data = new MeleeWeaponData();

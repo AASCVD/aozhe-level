@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class AozheClientApi {
 	private static final Map<String, SpellIconRenderer> SPELL_ICONS = new ConcurrentHashMap<>();
+	private static final Map<String, SpellVfxRenderer> SPELL_VFX = new ConcurrentHashMap<>();
 
 	private AozheClientApi() {
 	}
@@ -39,5 +40,16 @@ public final class AozheClientApi {
 	/** 内部渲染器查询；供 SpellIcons 使用。 */
 	public static SpellIconRenderer getSpellIcon(String spellId) {
 		return spellId == null ? null : SPELL_ICONS.get(spellId);
+	}
+
+	public static void registerSpellVfx(Identifier vfxId, SpellVfxRenderer renderer) {
+		if (vfxId == null || renderer == null) throw new IllegalArgumentException("vfxId and renderer must not be null");
+		SPELL_VFX.put(vfxId.toString(), renderer);
+	}
+	public static SpellVfxRenderer getSpellVfx(String vfxId) {
+		return vfxId == null ? null : SPELL_VFX.get(vfxId);
+	}
+	public static Set<String> getRegisteredSpellVfxIds() {
+		return Collections.unmodifiableSet(SPELL_VFX.keySet());
 	}
 }

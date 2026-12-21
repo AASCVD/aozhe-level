@@ -31,6 +31,9 @@ public final class AozheMobLeveling {
 	}
 
 	public static boolean isBoss(EntityType<?> type) {
+		if (com.zeroday.aozhe.api.AozheMobApi.isCustomBossType(type)) {
+			return true;
+		}
 		String id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
 		return AozheConfig.get().boss.entityIds.contains(id);
 	}
@@ -52,6 +55,7 @@ public final class AozheMobLeveling {
 		boolean boss = isBoss(mob.getType());
 		double roll = level.getRandom().nextDouble();
 		int mobLevel = computeSpawnLevel(level, mob.getX(), mob.getZ(), boss, roll);
+		mobLevel = Math.max(1, mobLevel + com.zeroday.aozhe.api.AozheMobApi.getLevelBonus(mob.getType()));
 		AozheAttachments.setMobLevel(mob, mobLevel);
 		double concentration = ArcaneConcentration.at(level, mob.getX(), mob.getZ());
 		AozheAttachments.setMobConcentration(mob, concentration);

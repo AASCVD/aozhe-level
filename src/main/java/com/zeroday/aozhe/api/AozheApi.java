@@ -619,4 +619,98 @@ public final class AozheApi {
 	public static java.util.Map<Identifier, Double> getSpecialAttributes(ItemStack stack) {
 		return AozheWeaponApi.getSpecialAttributes(stack);
 	}
+
+	// ===== 完整写入/扩展接口 =====
+	public static void setLevel(ServerPlayer player, int level) { AozheLevelService.setLevel(player, level); }
+	public static void setExp(ServerPlayer player, double exp) {
+		if (player == null) return;
+		com.zeroday.aozhe.AozhePlayerData data = AozheLevelService.data(player);
+		data.exp = Double.isFinite(exp) ? Math.max(0.0, exp) : 0.0;
+		AozheAttachments.setData(player, data);
+		AozheLevelService.sync(player);
+	}
+	public static void setAltarTier(ServerPlayer player, int tier) { AozheLevelService.setAltarTier(player, tier); }
+	public static void setAttributePoints(ServerPlayer player, String key, int points) {
+		if (player == null || key == null || !AozheLevelService.ATTRIBUTE_KEYS.contains(key)) return;
+		com.zeroday.aozhe.AozhePlayerData data = AozheLevelService.data(player);
+		data.attributePoints.put(key, Math.max(0, points));
+		AozheAttachments.setData(player, data);
+		AozheLevelService.applyAttributes(player);
+		AozheLevelService.sync(player);
+	}
+	public static void addAttributePoints(ServerPlayer player, String key, int delta) {
+		if (player == null || key == null || !AozheLevelService.ATTRIBUTE_KEYS.contains(key)) return;
+		com.zeroday.aozhe.AozhePlayerData data = AozheLevelService.data(player);
+		data.attributePoints.put(key, Math.max(0, data.attributePoints.getOrDefault(key, 0) + delta));
+		AozheAttachments.setData(player, data);
+		AozheLevelService.applyAttributes(player);
+		AozheLevelService.sync(player);
+	}
+
+	public static void registerCustomAffix(AozheWeaponApi.AffixPool pool, Identifier id, double weight,
+			int minQualityOrdinal, double defaultValue, CustomSpecialAttribute attribute) {
+		AozheWeaponApi.registerCustomAffix(pool, id, weight, minQualityOrdinal, defaultValue, attribute);
+	}
+	public static boolean unregisterCustomAffix(AozheWeaponApi.AffixPool pool, Identifier id) {
+		return AozheWeaponApi.unregisterCustomAffix(pool, id);
+	}
+	public static java.util.Set<Identifier> getRegisteredCustomAffixIds(AozheWeaponApi.AffixPool pool) {
+		return AozheWeaponApi.getRegisteredCustomAffixIds(pool);
+	}
+	public static void registerWandType(Identifier id, net.minecraft.world.item.Item item) {
+		AozheWeaponApi.registerWandType(id, item);
+	}
+	public static boolean unregisterWandType(Identifier id) { return AozheWeaponApi.unregisterWandType(id); }
+	public static ItemStack createRegisteredWand(Identifier id, com.zeroday.aozhe.wand.WandQuality quality,
+			int level, net.minecraft.util.RandomSource random) {
+		return AozheWeaponApi.createRegisteredWand(id, quality, level, random);
+	}
+	public static java.util.Set<Identifier> getRegisteredWandTypeIds() { return AozheWeaponApi.getRegisteredWandTypeIds(); }
+
+	public static void onLevelUp(java.util.function.Consumer<AozheEventApi.LevelUpEvent> l) { AozheEventApi.onLevelUp(l); }
+	public static void onAltarUpgrade(java.util.function.Consumer<AozheEventApi.AltarUpgradeEvent> l) { AozheEventApi.onAltarUpgrade(l); }
+	public static void onSpellCast(java.util.function.Consumer<AozheEventApi.SpellCastEvent> l) { AozheEventApi.onSpellCast(l); }
+	public static void onMeleeHit(java.util.function.Consumer<AozheEventApi.MeleeHitEvent> l) { AozheEventApi.onMeleeHit(l); }
+	public static void onKill(java.util.function.Consumer<AozheEventApi.KillEvent> l) { AozheEventApi.onKill(l); }
+	public static void onLootGenerate(java.util.function.Consumer<AozheEventApi.LootGenerateEvent> l) { AozheEventApi.onLootGenerate(l); }
+
+	public static void registerBossType(EntityType<?> type) { AozheMobApi.registerBossType(type); }
+	public static boolean unregisterBossType(EntityType<?> type) { return AozheMobApi.unregisterBossType(type); }
+	public static void setKillXpMultiplier(EntityType<?> type, double multiplier) { AozheMobApi.setKillXpMultiplier(type, multiplier); }
+	public static double getKillXpMultiplier(EntityType<?> type) { return AozheMobApi.getKillXpMultiplier(type); }
+	public static void setMobLevelBonus(EntityType<?> type, int bonus) { AozheMobApi.setLevelBonus(type, bonus); }
+	public static int getMobLevelBonus(EntityType<?> type) { return AozheMobApi.getLevelBonus(type); }
+	public static int getMobLevel(net.minecraft.world.entity.Mob mob) { return AozheMobApi.getMobLevel(mob); }
+	public static void setMobLevel(net.minecraft.world.entity.Mob mob, int level) { AozheMobApi.setMobLevel(mob, level); }
+
+	public static int spawnCustomVfx(ServerLevel level, net.minecraft.world.phys.Vec3 pos, Identifier vfxId) {
+		return AozheVfxApi.spawn(level, pos, vfxId);
+	}
+
+	public static boolean setGuildShield(String guildId, double max, double current) {
+		com.zeroday.aozhe.guild.GuildManager.Guild g = com.zeroday.aozhe.guild.GuildManager.getGuild(guildId);
+		if (g == null) return false;
+		g.shieldMax = Math.max(1.0, max);
+		g.shieldCurrent = Math.max(0.0, Math.min(g.shieldMax, current));
+		return true;
+	}
+	public static boolean setGuildCore(String guildId, double max, double current) {
+		com.zeroday.aozhe.guild.GuildManager.Guild g = com.zeroday.aozhe.guild.GuildManager.getGuild(guildId);
+		if (g == null) return false;
+		g.coreMax = Math.max(1.0, max);
+		g.coreCurrent = Math.max(0.0, Math.min(g.coreMax, current));
+		return true;
+	}
+	public static boolean setGuildHalfSize(String guildId, int halfSize) {
+		com.zeroday.aozhe.guild.GuildManager.Guild g = com.zeroday.aozhe.guild.GuildManager.getGuild(guildId);
+		if (g == null) return false;
+		g.halfSize = Math.max(1, Math.min(1024, halfSize));
+		return true;
+	}
+	public static boolean setGuildAntiCheatById(String guildId, boolean enabled) {
+		com.zeroday.aozhe.guild.GuildManager.Guild g = com.zeroday.aozhe.guild.GuildManager.getGuild(guildId);
+		if (g == null) return false;
+		g.antiCheat = enabled;
+		return true;
+	}
 }

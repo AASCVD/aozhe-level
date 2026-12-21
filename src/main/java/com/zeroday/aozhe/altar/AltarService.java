@@ -119,9 +119,11 @@ public final class AltarService {
 		// 扣法力与等级（addLevels 会立即重算属性并钳制生命/法力）
 		AozheLevelService.addMana(player, -altar.manaCost);
 		AozheLevelService.addLevels(player, -altar.requiredLevel);
+		int oldAltarTier = data.altarTier;
 		data.altarTier++;
 		AozheLevelService.applyAttributes(player);
 		AozheLevelService.sync(player);
+		com.zeroday.aozhe.api.AozheEventApi.fireAltarUpgrade(player, oldAltarTier, data.altarTier);
 		player.sendSystemMessage(Component.translatable("message.aozhe.altar.success", data.altarTier));
 		return true;
 	}

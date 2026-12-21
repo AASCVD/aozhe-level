@@ -256,6 +256,7 @@ public final class AozheLevelService {
 			return;
 		}
 		AozhePlayerData data = data(player);
+		int oldLevel = data.level;
 		data.exp += amount;
 		int gained = 0;
 		while (gained < MAX_LEVEL_UPS_PER_CALL) {
@@ -271,12 +272,14 @@ public final class AozheLevelService {
 			applyAttributes(player);
 			player.sendSystemMessage(Component.translatable("message.aozhe.level_up", data.level));
 			com.zeroday.aozhe.spell.ArcaneFlightManager.grantIfEligible(player);
+			com.zeroday.aozhe.api.AozheEventApi.fireLevelUp(player, oldLevel, data.level);
 		}
 		sync(player);
 	}
 
 	public static void setLevel(ServerPlayer player, int level) {
 		AozhePlayerData data = data(player);
+		int oldLevel = data.level;
 		data.level = Math.max(0, level);
 		// 管理员直接设等级时同步归零经验并把法力补满，避免高等级仍残留低等级经验/空法力
 		data.exp = 0.0;
@@ -286,10 +289,12 @@ public final class AozheLevelService {
 		player.setHealth(player.getMaxHealth());
 		sync(player);
 		com.zeroday.aozhe.spell.ArcaneFlightManager.grantIfEligible(player);
+		com.zeroday.aozhe.api.AozheEventApi.fireLevelUp(player, oldLevel, data.level);
 	}
 
 	public static void addLevels(ServerPlayer player, int delta) {
 		AozhePlayerData data = data(player);
+		int oldLevel = data.level;
 		data.level = Math.max(0, data.level + delta);
 		if (delta > 0) {
 			data.exp = 0.0;
@@ -304,6 +309,7 @@ public final class AozheLevelService {
 		}
 		sync(player);
 		com.zeroday.aozhe.spell.ArcaneFlightManager.grantIfEligible(player);
+		com.zeroday.aozhe.api.AozheEventApi.fireLevelUp(player, oldLevel, data.level);
 	}
 
 	public static void setAltarTier(ServerPlayer player, int tier) {

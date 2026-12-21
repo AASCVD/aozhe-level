@@ -88,7 +88,7 @@ public final class MeleeAffixPanel {
 		if (MeleeWeaponSystem.isMeleeWeapon(stack)) {
 			MeleeWeaponData data = MeleeWeaponData.get(stack);
 			if (data.affixes.length == 0) {
-				return 0;
+				return appendCustom(stack, out, font, maxWidth);
 			}
 			titleKeyOut[0] = "tooltip.aozhe.melee.panel_title";
 			for (int id : data.affixes) {
@@ -103,12 +103,12 @@ public final class MeleeAffixPanel {
 				addWrapped(out, font, "  " + MeleeAffixText.describe(def), COLOR_DESC, maxWidth);
 				out.add(new PanelLine("", COLOR_DESC));
 			}
-			return count;
+			return count + appendCustom(stack, out, font, maxWidth);
 		}
 		if (stack.getItem() instanceof WandItem) {
 			WandData data = WandComponents.get(stack);
 			if (data == null || data.specialAttrs().isEmpty()) {
-				return 0;
+				return appendCustom(stack, out, font, maxWidth);
 			}
 			titleKeyOut[0] = "tooltip.aozhe.wand.panel_title";
 			for (WandSpecialAttr attr : data.specialAttrs()) {
@@ -119,13 +119,13 @@ public final class MeleeAffixPanel {
 				addWrapped(out, font, "  " + Component.translatable(attr.descriptionKey()).getString(), COLOR_DESC, maxWidth);
 				out.add(new PanelLine("", COLOR_DESC));
 			}
-			return count;
+			return count + appendCustom(stack, out, font, maxWidth);
 		}
 		if (com.zeroday.aozhe.armor.ArmorQualitySystem.isArmor(stack)
 				&& com.zeroday.aozhe.armor.ArmorQualitySystem.isInitialized(stack)) {
 			com.zeroday.aozhe.armor.ArmorQualitySystem.Data data = com.zeroday.aozhe.armor.ArmorQualitySystem.get(stack);
 			if (data.affixes.length == 0) {
-				return 0;
+				return appendCustom(stack, out, font, maxWidth);
 			}
 			titleKeyOut[0] = "tooltip.aozhe.armor.panel_title";
 			for (int id : data.affixes) {
@@ -139,9 +139,22 @@ public final class MeleeAffixPanel {
 				addWrapped(out, font, "  " + Component.translatable("armor_attr.aozhe." + a.key() + ".desc").getString(), COLOR_DESC, maxWidth);
 				out.add(new PanelLine("", COLOR_DESC));
 			}
-			return count;
+			return count + appendCustom(stack, out, font, maxWidth);
 		}
+		count += appendCustom(stack, out, font, maxWidth);
 		return count;
+	}
+
+	private static int appendCustom(ItemStack stack, List<PanelLine> out, Font font, int maxWidth) {
+		int added = 0;
+		for (var e : com.zeroday.aozhe.api.AozheWeaponApi.getSpecialAttributes(stack).entrySet()) {
+			var attr = com.zeroday.aozhe.api.AozheWeaponApi.getSpecialAttribute(e.getKey());
+			if (attr == null) continue;
+			added++;
+			addWrapped(out, font, "◆ " + attr.displayName(e.getKey(), e.getValue()).getString(), 0xFFFFD27F, maxWidth);
+			out.add(new PanelLine("", COLOR_DESC));
+		}
+		return added;
 	}
 
 	private static void render(AbstractContainerScreen<?> container, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
