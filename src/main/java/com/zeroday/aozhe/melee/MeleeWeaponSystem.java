@@ -65,6 +65,9 @@ public final class MeleeWeaponSystem {
 		if (stack == null || stack.isEmpty()) {
 			return false;
 		}
+		if (com.zeroday.aozhe.api.AozheWeaponApi.isRegisteredMeleeWeapon(stack)) {
+			return true;
+		}
 		if (stack.getItem() instanceof NatureSwordItem || stack.getItem() instanceof GiantBullSwordItem) {
 			return true;
 		}

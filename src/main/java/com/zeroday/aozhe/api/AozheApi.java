@@ -544,4 +544,59 @@ public final class AozheApi {
 	public static java.util.Map<AozheElement, java.util.Set<AozheElement>> getElementCounters() {
 		return com.zeroday.aozhe.element.ElementOpposition.all();
 	}
+
+	// ===== 扩展武器/盔甲接入（其他模组物品接入等级、品质、词条体系） =====
+
+	/** 注册外部模组近战武器判定器；注册后自动接入合成/拾取初始化、升级台、词条面板与伤害结算。 */
+	public static void registerMeleeWeapon(Identifier id, java.util.function.Predicate<ItemStack> predicate) {
+		AozheWeaponApi.registerMeleeWeapon(id, predicate);
+	}
+
+	public static void registerMeleeWeapon(Identifier id, net.minecraft.world.item.Item... items) {
+		AozheWeaponApi.registerMeleeWeapon(id, items);
+	}
+
+	public static boolean unregisterMeleeWeapon(Identifier id) {
+		return AozheWeaponApi.unregisterMeleeWeapon(id);
+	}
+
+	public static boolean isMeleeWeapon(ItemStack stack) {
+		return AozheWeaponApi.isMeleeWeapon(stack);
+	}
+
+	public static com.zeroday.aozhe.melee.MeleeWeaponData initializeMeleeWeapon(ItemStack stack,
+			net.minecraft.util.RandomSource random, int sourceLevel, AozheElement affinity) {
+		return AozheWeaponApi.initializeMelee(stack, random, sourceLevel, affinity);
+	}
+
+	public static com.zeroday.aozhe.melee.MeleeWeaponData initializeMeleeWeaponForPlayer(ServerPlayer player,
+			ItemStack stack) {
+		return AozheWeaponApi.initializeMeleeForPlayer(player, stack);
+	}
+
+	public static com.zeroday.aozhe.melee.MeleeWeaponData getMeleeWeaponData(ItemStack stack) {
+		return AozheWeaponApi.getMeleeData(stack);
+	}
+
+	public static void reapplyMeleeWeaponAttributes(ItemStack stack) {
+		AozheWeaponApi.reapplyMeleeAttributes(stack);
+	}
+
+	public static void registerArmorType(Identifier id, java.util.function.Predicate<ItemStack> predicate) {
+		AozheWeaponApi.registerArmorType(id, predicate);
+	}
+
+	public static boolean unregisterArmorType(Identifier id) {
+		return AozheWeaponApi.unregisterArmorType(id);
+	}
+
+	public static com.zeroday.aozhe.armor.ArmorQualitySystem.Data initializeArmor(ItemStack stack,
+			net.minecraft.util.RandomSource random, int sourceLevel) {
+		return AozheWeaponApi.initializeArmor(stack, random, sourceLevel);
+	}
+
+	public static com.zeroday.aozhe.armor.ArmorQualitySystem.Data initializeArmorForPlayer(ServerPlayer player,
+			ItemStack stack) {
+		return AozheWeaponApi.initializeArmorForPlayer(player, stack);
+	}
 }

@@ -175,6 +175,9 @@ public final class ArmorQualitySystem {
 		if (stack == null || stack.isEmpty()) {
 			return false;
 		}
+		if (com.zeroday.aozhe.api.AozheWeaponApi.isRegisteredArmorType(stack)) {
+			return true;
+		}
 		Equippable eq = stack.get(DataComponents.EQUIPPABLE);
 		return eq != null && (eq.slot() == EquipmentSlot.HEAD || eq.slot() == EquipmentSlot.CHEST
 				|| eq.slot() == EquipmentSlot.LEGS || eq.slot() == EquipmentSlot.FEET);

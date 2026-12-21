@@ -3,6 +3,19 @@
 
 ---
 
+## 0.4.37（2026-12-21，新增外部模组武器接入等级体系注册API，未同步远程，未发布）
+
+### 新增
+- 新增 `api/AozheWeaponApi`：`registerMeleeWeapon(Identifier, Predicate<ItemStack>)` / `registerMeleeWeapon(Identifier, Item...)`、`unregisterMeleeWeapon`、`getRegisteredMeleeWeaponIds`、`initializeMelee(stack, random, sourceLevel, affinity)`、`initializeMeleeForPlayer(player, stack)`、`getMeleeData`、`reapplyMeleeAttributes`；盔甲自定义判定 `registerArmorType` 与 `initializeArmor` / `initializeArmorForPlayer`。
+- `AozheApi` 门面同步暴露 `registerMeleeWeapon`、`unregisterMeleeWeapon`、`isMeleeWeapon`、`initializeMeleeWeapon`、`initializeMeleeWeaponForPlayer`、`getMeleeWeaponData`、`reapplyMeleeWeaponAttributes`、`registerArmorType`、`initializeArmor`、`initializeArmorForPlayer`。
+- `MeleeWeaponSystem.isMeleeWeapon` 先查外部注册判定器（单判定器异常隔离），因此其他模组武器自动接入：合成台/拾取初始化、升级台、左侧词条面板、tooltip/光泽、攻击力属性写入与命中词条/元素伤害结算。`ArmorQualitySystem.isArmor` 支持 `registerArmorType`。
+- `MeleeAffixRuntime.tick` 每20t扫描玩家背包：已注册但未初始化的近战武器按玩家等级自动生成品质/等级/词条/面板属性（外部武器与旧存档未初始化武器均生效）。
+- 新增根目录 `API.md`：其他模组注册示例（谓词/Item列表/手动初始化/改等级品质后重写属性/盔甲/法杖说明）。
+- 自检新增外部武器注册流程断言：注册STICK谓词→识别→初始化→属性写入→取消注册恢复，Aozhe selftest:291/291 passed。
+- 构建：version=0.4.37；clean build并部署 26.3测试/mods 与 美丽新世界/mods（旧0.4.36备份.bak），生成release0.4.37包。
+
+---
+
 ## 0.4.36（2026-12-21，盔甲新增大数值带负作用特殊属性8条，共56条，未同步远程，未发布）
 
 ### 新增

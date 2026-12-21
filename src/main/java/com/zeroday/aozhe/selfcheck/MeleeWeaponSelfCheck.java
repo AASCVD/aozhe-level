@@ -117,6 +117,22 @@ public final class MeleeWeaponSelfCheck {
 						&& !MeleeWeaponSystem.isMeleeWeapon(new ItemStack(Items.APPLE)),
 				"melee scope must include all vanilla swords/axes/mace/trident + nature sword + giant bull sword, excluding bow/food");
 
+		// 外部模组武器注册API：注册判定器后自动识别并初始化等级/品质/词条/面板属性
+		net.minecraft.resources.Identifier externalId = com.zeroday.aozhe.AozheMod.id("selftest_external_weapon");
+		ItemStack externalWeapon = new ItemStack(Items.STICK);
+		boolean externalBefore = MeleeWeaponSystem.isMeleeWeapon(externalWeapon);
+		com.zeroday.aozhe.api.AozheWeaponApi.registerMeleeWeapon(externalId, s -> s.is(Items.STICK));
+		boolean externalRegistered = MeleeWeaponSystem.isMeleeWeapon(externalWeapon)
+				&& com.zeroday.aozhe.api.AozheWeaponApi.getRegisteredMeleeWeaponIds().contains(externalId);
+		MeleeWeaponData externalData = com.zeroday.aozhe.api.AozheWeaponApi.initializeMelee(externalWeapon,
+				RandomSource.create(424242L), 20, null);
+		boolean externalInitialized = MeleeWeaponSystem.isInitialized(externalWeapon)
+				&& MeleeWeaponSystem.hasAppliedAttributes(externalWeapon) && externalData.level >= 1;
+		com.zeroday.aozhe.api.AozheWeaponApi.unregisterMeleeWeapon(externalId);
+		check(failures, total, !externalBefore && externalRegistered && externalInitialized
+						&& !MeleeWeaponSystem.isMeleeWeapon(externalWeapon),
+				"external mod weapon registry: predicate -> recognized/initialized/attributes applied, unregister restores");
+
 		// 等级：每级+1.3、无上限
 		MeleeWeaponData data = new MeleeWeaponData();
 		check(failures, total, near(MeleeWeaponData.ATTACK_PER_LEVEL, 1.3) && near(data.levelAttackBonus(), 0.0),
