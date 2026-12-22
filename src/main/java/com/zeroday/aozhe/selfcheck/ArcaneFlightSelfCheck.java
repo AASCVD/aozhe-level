@@ -50,7 +50,15 @@ public final class ArcaneFlightSelfCheck {
 		check(failures, total, !spell.canBeMobCarried(), "arcane_flight must be excluded from mob carry pools");
 		LearnedSpell learned = new LearnedSpell(1, WandQuality.FINE.id());
 		check(failures, total, learned.qualityEnum() == WandQuality.FINE, "auto-learned quality must serialize as fine");
-		check(failures, total, SkillBookItem.clampQuality(ArcaneFlightSpell.ID, WandQuality.COMMON) == WandQuality.FINE, "skill book quality clamp must be FINE");
+		check(failures, total, SkillBookItem.clampQuality(ArcaneFlightSpell.ID, WandQuality.COMMON) == WandQuality.FINE
+				&& SkillBookItem.clampQuality(com.zeroday.aozhe.spell.BladeSpell.ID, WandQuality.TRANSCENDENT) == WandQuality.COMMON
+				&& SkillBookItem.clampQuality(com.zeroday.aozhe.spell.NatureDomainSpell.ID, WandQuality.COMMON) == WandQuality.LEGENDARY
+				&& near(ChestLootManager.BOOK_CHANCE, 0.0606)
+				&& near(WandQuality.DROP_WEIGHTS[0], 75.4478) && near(WandQuality.DROP_WEIGHTS[1], 15.0)
+				&& near(WandQuality.DROP_WEIGHTS[2], 5.0) && near(WandQuality.DROP_WEIGHTS[3], 3.0)
+				&& near(WandQuality.DROP_WEIGHTS[4], 1.5) && near(WandQuality.DROP_WEIGHTS[5], 0.05)
+				&& near(WandQuality.DROP_WEIGHTS[6], 0.002) && near(WandQuality.DROP_WEIGHTS[7], 0.0002),
+				"chest skill-book chance 6.06%; quality roll weights exact; book quality equals spell maxQuality (Blade common, ArcaneFlight fine, NatureDomain legendary)");
 
 		// ---- 15 级自动获得门槛 ----
 		check(failures, total, ArcaneFlightManager.UNLOCK_LEVEL == 15, "unlock level must be 15");
@@ -122,10 +130,51 @@ public final class ArcaneFlightSelfCheck {
 		boolean utilityOk = true;
 		for (Identifier uid : utilityIds) {
 			Spell us = SpellRegistry.get(uid);
-			if (us == null || us.canBeMobCarried() || us.baseManaCost() <= 0.0) utilityOk = false;
+			if (us == null || us.canBeMobCarried()
+					|| (us.baseManaCost() <= 0.0 && us.manaCostPercentOfMax() <= 0.0)) utilityOk = false;
 		}
 		check(failures, total, utilityOk, "six utility spells registered with non-zero mana and excluded from mob carry pool");
-
+		Spell orbSpell = SpellRegistry.get(com.zeroday.aozhe.spell.ArcaneOrbSpell.ID);
+		check(failures, total, orbSpell != null && orbSpell.maxQuality() == com.zeroday.aozhe.wand.WandQuality.EPIC
+				&& orbSpell.maxLevel() == 1 && near(orbSpell.manaCostPercentOfMax(), 1.0)
+				&& near(orbSpell.baseChantTicks(), 40.0) && near(orbSpell.baseCooldownTicks(), 28800.0)
+				&& !orbSpell.canBeMobCarried()
+				&& near(com.zeroday.aozhe.spell.ArcaneOrbManager.chargeScale(50), Math.pow(1.02, 25)),
+				"arcane_orb: EPIC, no upgrade, 1% max mana, 2s chant, 24min cooldown, chest-only, +2% per charge");
+		check(failures, total, near(com.zeroday.aozhe.wand.WandQuality.COMMON.chantTimeReduction(), 0.0)
+				&& near(com.zeroday.aozhe.wand.WandQuality.LEGENDARY.chantTimeReduction(), 0.50)
+				&& near(com.zeroday.aozhe.wand.WandQuality.MYTHIC.chantTimeReduction(), 0.60)
+				&& near(com.zeroday.aozhe.wand.WandQuality.TRANSCENDENT.chantTimeReduction(), 0.70),
+				"wand quality chant time reduction: common0/legendary50/mythic60/transcendent70");
+		var natureSpells = com.zeroday.aozhe.spell.NatureAttackSpells.all();
+		check(failures, total, natureSpells.size() == 8
+				&& natureSpells.stream().filter(sp -> sp.maxQuality() == com.zeroday.aozhe.wand.WandQuality.COMMON).count() == 4
+				&& natureSpells.stream().filter(sp -> sp.maxQuality() == com.zeroday.aozhe.wand.WandQuality.RARE).count() == 4
+				&& natureSpells.stream().noneMatch(sp -> sp.maxQuality() == com.zeroday.aozhe.wand.WandQuality.EPIC)
+				&& natureSpells.stream().noneMatch(sp -> sp.maxQuality() == com.zeroday.aozhe.wand.WandQuality.LEGENDARY),
+				"nature attack spells: 8 spells below epic (4 common quick, 4 rare trick; no epic/legendary)");
+		var domainSpell = com.zeroday.aozhe.spell.SpellRegistry.get(com.zeroday.aozhe.spell.NatureDomainSpell.ID);
+		check(failures, total, domainSpell instanceof com.zeroday.aozhe.spell.NatureDomainSpell
+				&& domainSpell.maxQuality() == com.zeroday.aozhe.wand.WandQuality.LEGENDARY
+				&& !domainSpell.canBeMobCarried()
+				&& domainSpell.maxLevel() == Spell.INFINITE_LEVEL
+				&& near(domainSpell.baseChantTicks(), 1200.0)
+				&& near(domainSpell.manaCostPercentOfMax(), 50.0)
+				&& near(domainSpell.baseCooldownTicks(), 28800.0)
+				&& com.zeroday.aozhe.spell.NatureDomainSpell.CHANT_RADIUS == 60.0
+				&& com.zeroday.aozhe.spell.NatureDomainSpell.DOMAIN_RADIUS == 100.0
+				&& com.zeroday.aozhe.spell.NatureDomainSpell.DOMAIN_DURATION_TICKS == 3600,
+				"nature_domain: LEGENDARY, chest-only, upgradable, 60s chant, 50% mana, 24min cd, 60/100 radius, 3min domain");
+		check(failures, total,
+				com.zeroday.aozhe.registry.AozheItems.MANA_BOTTLE_BASIC instanceof com.zeroday.aozhe.item.ManaBottleItem basic
+				&& com.zeroday.aozhe.registry.AozheItems.MANA_BOTTLE_MEDIUM instanceof com.zeroday.aozhe.item.ManaBottleItem medium
+				&& com.zeroday.aozhe.registry.AozheItems.MANA_BOTTLE_ADVANCED instanceof com.zeroday.aozhe.item.ManaBottleItem advanced
+				&& basic.manaAmount() == 100 && medium.manaAmount() == 500 && advanced.manaAmount() == 1000
+				&& java.util.Arrays.equals(com.zeroday.aozhe.blockentity.ManaCondenserBlockEntity.MANA_VALUES, new int[]{100, 500, 1000})
+				&& java.util.Arrays.equals(com.zeroday.aozhe.blockentity.ManaCondenserBlockEntity.AETHER_COSTS, new int[]{1, 5, 10})
+				&& com.zeroday.aozhe.registry.AozheBlockEntities.MANA_CONDENSER != null
+				&& com.zeroday.aozhe.registry.AozheMenus.MANA_CONDENSER != null,
+				"mana condenser: 3 bottles 100/500/1000 mana for 1/5/10 aether stones; block entity & menu registered");
 		return new AozheSelfCheck.Result(total[0], List.copyOf(failures));
 	}
 }

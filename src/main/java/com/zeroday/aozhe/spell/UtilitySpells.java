@@ -42,15 +42,16 @@ public final class UtilitySpells {
 	public static final class FeatherFallSpell implements Spell {
 		public static final Identifier ID = FEATHER_FALL_ID;
 		@Override public Identifier id() { return ID; }
-		@Override public double baseManaCost() { return 30.0; }
-		@Override public double baseChantTicks() { return 16.0; }
-		@Override public double baseCooldownTicks() { return 200.0; }
+		@Override public double baseManaCost() { return 0.0; }
+		@Override public double manaCostPercentOfMax() { return 3.0; }
+		@Override public double baseChantTicks() { return 24.0; }
+		@Override public double baseCooldownTicks() { return 1200.0; }
 		@Override public WandQuality maxQuality() { return WandQuality.UNCOMMON; }
 		@Override public boolean canBeMobCarried() { return false; }
 		@Override public void execute(SpellCastContext context) {
 			ServerPlayer player = context.player();
-			int duration = 400;
-			forParty(player, 12.0, p -> {
+			int duration = 240;
+			forParty(player, 8.0, p -> {
 				p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, duration, 0, true, true));
 				p.level().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.2, p.getZ(), 12, 0.5, 0.1, 0.5, 0.02);
 			});
@@ -65,21 +66,22 @@ public final class UtilitySpells {
 	public static final class WaterStrideSpell implements Spell {
 		public static final Identifier ID = WATER_STRIDE_ID;
 		@Override public Identifier id() { return ID; }
-		@Override public double baseManaCost() { return 80.0; }
-		@Override public double baseChantTicks() { return 24.0; }
-		@Override public double baseCooldownTicks() { return 1200.0; }
+		@Override public double baseManaCost() { return 0.0; }
+		@Override public double manaCostPercentOfMax() { return 5.0; }
+		@Override public double baseChantTicks() { return 40.0; }
+		@Override public double baseCooldownTicks() { return 2400.0; }
 		@Override public WandQuality maxQuality() { return WandQuality.FINE; }
 		@Override public boolean canBeMobCarried() { return false; }
 		@Override public void execute(SpellCastContext context) {
 			ServerPlayer player = context.player();
-			forParty(player, 12.0, p -> {
-				p.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 2400, 0, true, true));
-				p.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 800, 0, true, true));
+			forParty(player, 8.0, p -> {
+				p.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 900, 0, true, true));
+				p.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 300, 0, true, true));
 				if (p.level() instanceof ServerLevel l) {
 					l.sendParticles(ParticleTypes.SPLASH, p.getX(), p.getY() + 0.6, p.getZ(), 20, 0.6, 0.3, 0.6, 0.1);
 				}
 			});
-			player.sendSystemMessage(Component.translatable("message.aozhe.spell.water_stride.cast", 120, 40));
+			player.sendSystemMessage(Component.translatable("message.aozhe.spell.water_stride.cast", 45, 15));
 		}
 	}
 
@@ -87,21 +89,22 @@ public final class UtilitySpells {
 	public static final class CraftsmanBlessingSpell implements Spell {
 		public static final Identifier ID = CRAFTSMAN_BLESSING_ID;
 		@Override public Identifier id() { return ID; }
-		@Override public double baseManaCost() { return 60.0; }
-		@Override public double baseChantTicks() { return 20.0; }
+		@Override public double baseManaCost() { return 0.0; }
+		@Override public double manaCostPercentOfMax() { return 4.0; }
+		@Override public double baseChantTicks() { return 30.0; }
 		@Override public double baseCooldownTicks() { return 1200.0; }
 		@Override public WandQuality maxQuality() { return WandQuality.FINE; }
 		@Override public boolean canBeMobCarried() { return false; }
 		@Override public void execute(SpellCastContext context) {
 			ServerPlayer player = context.player();
-			forParty(player, 12.0, p -> {
-				p.addEffect(new MobEffectInstance(MobEffects.HASTE, 2400, 1, true, true));
+			forParty(player, 8.0, p -> {
+				p.addEffect(new MobEffectInstance(MobEffects.HASTE, 900, 1, true, true));
 				p.level().sendParticles(ParticleTypes.HAPPY_VILLAGER, p.getX(), p.getY() + 0.8, p.getZ(), 16, 0.5, 0.5, 0.5, 0.02);
 			});
 			if (player.level() instanceof ServerLevel level) {
 				level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.35F, 1.5F);
 			}
-			player.sendSystemMessage(Component.translatable("message.aozhe.spell.craftsman_blessing.cast", 120));
+			player.sendSystemMessage(Component.translatable("message.aozhe.spell.craftsman_blessing.cast", 45));
 		}
 	}
 
@@ -109,9 +112,10 @@ public final class UtilitySpells {
 	public static final class MendingRainSpell implements Spell {
 		public static final Identifier ID = MENDING_RAIN_ID;
 		@Override public Identifier id() { return ID; }
-		@Override public double baseManaCost() { return 150.0; }
-		@Override public double baseChantTicks() { return 40.0; }
-		@Override public double baseCooldownTicks() { return 6000.0; }
+		@Override public double baseManaCost() { return 0.0; }
+		@Override public double manaCostPercentOfMax() { return 10.0; }
+		@Override public double baseChantTicks() { return 80.0; }
+		@Override public double baseCooldownTicks() { return 12000.0; }
 		@Override public WandQuality maxQuality() { return WandQuality.FINE; }
 		@Override public boolean canBeMobCarried() { return false; }
 		@Override public void execute(SpellCastContext context) {
@@ -123,7 +127,7 @@ public final class UtilitySpells {
 			for (EquipmentSlot slot : slots) {
 				ItemStack stack = player.getItemBySlot(slot);
 				if (stack.isEmpty() || !stack.isDamageableItem() || stack.getDamageValue() <= 0) continue;
-				int restore = Math.max(1, (int) Math.ceil(stack.getMaxDamage() * 0.10));
+				int restore = Math.max(1, (int) Math.ceil(stack.getMaxDamage() * 0.03));
 				int before = stack.getDamageValue();
 				stack.setDamageValue(Math.max(0, before - restore));
 				restoredTotal += before - stack.getDamageValue();
@@ -141,11 +145,12 @@ public final class UtilitySpells {
 	/** 矿脉感知：扫描身边12格内矿石并向玩家高亮标记，提示最近矿石位置。 */
 	public static final class OreSenseSpell implements Spell {
 		public static final Identifier ID = ORE_SENSE_ID;
-		public static final int RADIUS = 12;
+		public static final int RADIUS = 8;
 		@Override public Identifier id() { return ID; }
-		@Override public double baseManaCost() { return 50.0; }
-		@Override public double baseChantTicks() { return 20.0; }
-		@Override public double baseCooldownTicks() { return 1200.0; }
+		@Override public double baseManaCost() { return 0.0; }
+		@Override public double manaCostPercentOfMax() { return 8.0; }
+		@Override public double baseChantTicks() { return 60.0; }
+		@Override public double baseCooldownTicks() { return 6000.0; }
 		@Override public WandQuality maxQuality() { return WandQuality.UNCOMMON; }
 		@Override public boolean canBeMobCarried() { return false; }
 		@Override public void execute(SpellCastContext context) {
@@ -182,19 +187,20 @@ public final class UtilitySpells {
 	public static final class ArcaneSightSpell implements Spell {
 		public static final Identifier ID = ARCANE_SIGHT_ID;
 		@Override public Identifier id() { return ID; }
-		@Override public double baseManaCost() { return 70.0; }
-		@Override public double baseChantTicks() { return 24.0; }
-		@Override public double baseCooldownTicks() { return 1200.0; }
+		@Override public double baseManaCost() { return 0.0; }
+		@Override public double manaCostPercentOfMax() { return 5.0; }
+		@Override public double baseChantTicks() { return 40.0; }
+		@Override public double baseCooldownTicks() { return 2400.0; }
 		@Override public WandQuality maxQuality() { return WandQuality.FINE; }
 		@Override public boolean canBeMobCarried() { return false; }
 		@Override public void execute(SpellCastContext context) {
 			ServerPlayer player = context.player();
 			if (!(player.level() instanceof ServerLevel level)) return;
-			forParty(player, 12.0, p -> p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 3600, 0, true, true)));
+			forParty(player, 8.0, p -> p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 600, 0, true, true)));
 			int marked = 0;
 			for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(16.0))) {
 				if (entity == player || entity instanceof ServerPlayer) continue;
-				entity.addEffect(new MobEffectInstance(MobEffects.GLOWING, 240, 0, true, false));
+				entity.addEffect(new MobEffectInstance(MobEffects.GLOWING, 200, 0, true, false));
 				marked++;
 			}
 			level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.5, player.getZ(), 30, 3.0, 2.0, 3.0, 0.05);

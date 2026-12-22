@@ -40,6 +40,59 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** 事件接线：击杀/死亡、登录/重生、怪物加载定级、挖矿经验。 */
 public final class AozheEvents {
+	/** 当前线程正在执行 dropAllDeathLoot 的生物栈：掉落物 ENTITY_LOAD 同步读取，避免多人/AOE 近邻掉落错配。 */
+	private static final ThreadLocal<java.util.ArrayDeque<LivingEntity>> DROP_SOURCE =
+			ThreadLocal.withInitial(java.util.ArrayDeque::new);
+
+	public static void pushDropSource(LivingEntity source) {
+		if (source != null) {
+			DROP_SOURCE.get().addLast(source);
+		}
+	}
+
+	public static void popDropSource() {
+		java.util.ArrayDeque<LivingEntity> stack = DROP_SOURCE.get();
+		if (!stack.isEmpty()) {
+			stack.removeLast();
+		}
+		if (stack.isEmpty()) {
+			DROP_SOURCE.remove();
+		}
+	}
+
+	public static LivingEntity currentDropSource() {
+		java.util.ArrayDeque<LivingEntity> stack = DROP_SOURCE.get();
+		return stack.isEmpty() ? null : stack.peekLast();
+	}
+
+	/** 在死亡掉落调用 spawnAtLocation(ServerLevel, ItemStack) 创建 ItemEntity 之前直接改写物品堆数据。 */
+	public static void prepareMobDropStack(ServerLevel level, LivingEntity source, net.minecraft.world.item.ItemStack stack) {
+		if (level == null || source == null || stack == null || stack.isEmpty()) {
+			return;
+		}
+		int mobLevel = 1;
+		if (source instanceof Mob mob) {
+			Integer stored = AozheMobLeveling.getLevel(mob);
+			if (stored != null && stored > 0) {
+				mobLevel = stored;
+			}
+		}
+		if (com.zeroday.aozhe.melee.MeleeWeaponSystem.isMeleeWeapon(stack)
+				&& !com.zeroday.aozhe.melee.MeleeWeaponSystem.isInitialized(stack)) {
+			com.zeroday.aozhe.melee.MeleeWeaponData data = com.zeroday.aozhe.melee.MeleeWeaponSystem.rollData(
+					level.getRandom(), mobLevel, com.zeroday.aozhe.melee.MeleeWeaponSystem.nativeElement(stack),
+					com.zeroday.aozhe.melee.MeleeWeaponSystem.canGainInnateElement(stack));
+			data.save(stack);
+			com.zeroday.aozhe.melee.MeleeWeaponSystem.applyAttributes(stack);
+			com.zeroday.aozhe.api.AozheWeaponApi.rollCustomAffixes(stack,
+					com.zeroday.aozhe.api.AozheWeaponApi.AffixPool.MELEE, data.quality.ordinal(), level.getRandom());
+		}
+		if (com.zeroday.aozhe.armor.ArmorQualitySystem.isArmor(stack)
+				&& !com.zeroday.aozhe.armor.ArmorQualitySystem.isInitialized(stack)) {
+			com.zeroday.aozhe.armor.ArmorQualitySystem.rollAndSave(stack, level.getRandom(), mobLevel);
+		}
+	}
+
 	private AozheEvents() {
 	}
 
@@ -57,6 +110,8 @@ public final class AozheEvents {
 			ShadowStepManager.clearAll();
 			FallingIceManager.clearAll();
 			NatureOrbManager.clearAll();
+			com.zeroday.aozhe.spell.ArcaneOrbManager.clearAll();
+			com.zeroday.aozhe.spell.NatureDomainManager.clearAll();
 			ArcaneFlightManager.clearAll();
 		});
 		ServerLivingEntityEvents.AFTER_DEATH.register(AozheEvents::afterDeath);
@@ -124,6 +179,8 @@ public final class AozheEvents {
 			SpecialAttrEngine.onPlayerLeave(handler.player.getUUID());
 			com.zeroday.aozhe.armor.ArmorQualitySystem.onPlayerLeave(handler.player.getUUID());
 			HolyCannonManager.onPlayerLeave(handler.player.getUUID());
+			com.zeroday.aozhe.spell.ArcaneOrbManager.onPlayerLeave(handler.player.getUUID());
+			com.zeroday.aozhe.spell.NatureDomainManager.onPlayerLeave(handler.player.getUUID());
 			com.zeroday.aozhe.guild.GuildMedals.onPlayerLeave(handler.player);
 		});
 		ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
@@ -167,6 +224,7 @@ public final class AozheEvents {
 				}
 			}
 			SpellCastManager.tick(server);
+			DROP_SOURCE.remove();
 			SpecialAttrEngine.tick(server);
 			EnhancedMobManager.tick(server);
 			PaladinShieldManager.tick(server);
@@ -186,6 +244,8 @@ public final class AozheEvents {
 			HolyCannonManager.tick(server);
 			HolyBlessingManager.tick(server);
 			NatureOrbManager.tick(server);
+			com.zeroday.aozhe.spell.ArcaneOrbManager.tick(server);
+			com.zeroday.aozhe.spell.NatureDomainManager.tick(server);
 			ArcaneFlightManager.tick(server);
 			int tick = server.getTickCount();
 			// 每秒按所在位置奥法浓度恢复法力（仅在未满时）
@@ -219,6 +279,7 @@ public final class AozheEvents {
 			return;
 		}
 		com.zeroday.aozhe.melee.MeleeAffixRuntime.onKill(entity, source, serverLevel);
+		initializeMobDrops(serverLevel, entity);
 		EnhancedMobManager.onDeath(entity, serverLevel);
 		Player killer = resolveKiller(entity, source);
 		if (entity instanceof ServerPlayer victim) {
@@ -257,6 +318,37 @@ public final class AozheEvents {
 			return player;
 		}
 		return null;
+	}
+
+	/**
+	 * 生物死亡掉落的未初始化装备按该生物等级生成：近战武器走 initializeDropWeapon，盔甲按 rollAndSave(sourceLevel=mobLevel)。
+	 * 必须在掉落物ItemEntity生成后执行；仅处理刚掉落的物品(年龄<=2t)且跳过已初始化装备。
+	 */
+	private static void initializeMobDrops(ServerLevel level, LivingEntity victim) {
+		int mobLevel = 1;
+		if (victim instanceof Mob mob) {
+			Integer stored = AozheMobLeveling.getLevel(mob);
+			if (stored != null && stored > 0) {
+				mobLevel = stored;
+			}
+		}
+		var box = victim.getBoundingBox().inflate(3.5, 2.0, 3.5);
+		for (net.minecraft.world.entity.item.ItemEntity item : level.getEntitiesOfClass(
+				net.minecraft.world.entity.item.ItemEntity.class, box,
+				item -> item.isAlive() && item.getAge() <= 2)) {
+			net.minecraft.world.item.ItemStack stack = item.getItem();
+			if (stack.isEmpty()) {
+				continue;
+			}
+			if (com.zeroday.aozhe.melee.MeleeWeaponSystem.isMeleeWeapon(stack)
+					&& !com.zeroday.aozhe.melee.MeleeWeaponSystem.isInitialized(stack)) {
+				com.zeroday.aozhe.melee.MeleeWeaponSystem.initializeDropWeapon(level, victim, stack, level.getRandom());
+			}
+			if (com.zeroday.aozhe.armor.ArmorQualitySystem.isArmor(stack)
+					&& !com.zeroday.aozhe.armor.ArmorQualitySystem.isInitialized(stack)) {
+				com.zeroday.aozhe.armor.ArmorQualitySystem.rollAndSave(stack, level.getRandom(), mobLevel);
+			}
+		}
 	}
 
 	private static void awardMiningXp(ServerPlayer player, BlockState state) {

@@ -179,6 +179,14 @@ public class WandItem extends Item {
 			com.zeroday.aozhe.spell.HolyCannonManager.onWandRelease(serverPlayer, stack, ticksUsed);
 			return true;
 		}
+		if (com.zeroday.aozhe.spell.ArcaneOrbSpell.ID.equals(releaseId)) {
+			com.zeroday.aozhe.spell.ArcaneOrbManager.onWandRelease(serverPlayer, stack, ticksUsed);
+			return true;
+		}
+		if (com.zeroday.aozhe.spell.NatureDomainSpell.ID.equals(releaseId)) {
+			com.zeroday.aozhe.spell.NatureDomainManager.onWandRelease(serverPlayer, stack, ticksUsed);
+			return true;
+		}
 		SpellCastManager.releaseWandCast(serverPlayer, stack, ticksUsed);
 		return true;
 	}
@@ -200,6 +208,14 @@ public class WandItem extends Item {
 				com.zeroday.aozhe.spell.HolyCannonManager.onWandUseTick(serverPlayer, stack, ticksUsed);
 				return;
 			}
+			if (com.zeroday.aozhe.spell.ArcaneOrbSpell.ID.equals(useId)) {
+				com.zeroday.aozhe.spell.ArcaneOrbManager.onWandUseTick(serverPlayer, stack, ticksUsed);
+				return;
+			}
+			if (com.zeroday.aozhe.spell.NatureDomainSpell.ID.equals(useId)) {
+				com.zeroday.aozhe.spell.NatureDomainManager.onWandUseTick(serverPlayer, stack, ticksUsed);
+				return;
+			}
 			if (ticksUsed <= 1 || ticksUsed % 4 == 0) {
 				SpellCastManager.sendChargeStatus(serverPlayer, stack, ticksUsed);
 			}
@@ -219,6 +235,11 @@ public class WandItem extends Item {
 				.append(Component.translatable(data.qualityEnum().translationKey()).withStyle(qualityColor(data.qualityEnum())))
 				.append(Component.literal(" · 等级 Lv." + data.level()).withStyle(ChatFormatting.GOLD));
 		tooltip.accept(qualityLine);
+		double chantReduction = data.qualityEnum().chantTimeReduction();
+		if (chantReduction > 0.0) {
+			tooltip.accept(Component.translatable("tooltip.aozhe.wand.chant_reduction",
+					fmt(chantReduction * 100.0)).withStyle(ChatFormatting.AQUA));
+		}
 		// 需求：[红色]需求：[蓝色]奥者等级 Lv.1
 		Component reqLine = Component.literal("需求：").withStyle(ChatFormatting.RED)
 				.append(Component.literal("奥者等级 Lv." + data.level()).withStyle(ChatFormatting.AQUA));

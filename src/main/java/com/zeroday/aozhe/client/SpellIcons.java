@@ -2,16 +2,22 @@ package com.zeroday.aozhe.client;
 
 import com.zeroday.aozhe.api.client.AozheClientApi;
 import com.zeroday.aozhe.api.client.SpellIconRenderer;
+import com.zeroday.aozhe.spell.NatureAttackSpells;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
+
+import java.util.HashMap;
+import java.util.Map;
+
 
 /**
  * 内置法术图标（32×32 美术贴图，G 界面 1:1 绘制 32px；HUD 法术槽使用 16×16 版本）。
  * 可通过 com.zeroday.aozhe.api.client.AozheClientApi.registerSpellIcon 覆盖或为第三方法术注册自定义图标。
  */
 final class SpellIcons {
-	private static final Identifier[] TEXTURE = new Identifier[33];
-	private static final Identifier[] TEXTURE_16 = new Identifier[33];
+	private static final Identifier[] TEXTURE = new Identifier[43];
+	private static final Identifier[] TEXTURE_16 = new Identifier[43];
+	private static final Map<String, Integer> CUSTOM_KINDS = new HashMap<>();
 
 	static {
 		register(1, "rejuvenation");
@@ -46,6 +52,15 @@ final class SpellIcons {
 		register(30, "mending_rain");
 		register(31, "ore_sense");
 		register(32, "arcane_sight");
+		register(33, "arcane_orb");
+		int kind = 34;
+		for (NatureAttackSpells.NatureAttackSpell spell : NatureAttackSpells.all()) {
+			CUSTOM_KINDS.put(spell.id().toString(), kind);
+			register(kind, spell.path());
+			kind++;
+		}
+		CUSTOM_KINDS.put("aozhe:nature_domain", kind);
+		register(kind, "nature_domain");
 	}
 
 	private SpellIcons() {
@@ -59,6 +74,10 @@ final class SpellIcons {
 	static int kindOf(String spellId) {
 		if (spellId == null || spellId.isEmpty()) {
 			return 0;
+		}
+		Integer custom = CUSTOM_KINDS.get(spellId);
+		if (custom != null) {
+			return custom;
 		}
 		if (spellId.endsWith("rejuvenation")) {
 			return 1;
@@ -153,8 +172,13 @@ final class SpellIcons {
 		if (spellId.endsWith("arcane_sight")) {
 			return 32;
 		}
+		if (spellId.endsWith("arcane_orb")) {
+			return 33;
+		}
 		return 5;
 	}
+
+
 
 	/** 内置图标：scale=2 用 32×32 贴图绘 32px；scale=1（HUD）用 16×16 版本绘 16px。 */
 	static void draw(GuiGraphicsExtractor graphics, int kind, int x, int y, int scale) {

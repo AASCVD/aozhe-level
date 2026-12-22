@@ -623,12 +623,6 @@ public final class MeleeAffixRuntime {
 				com.zeroday.aozhe.special.CustomSpecialAttributeRuntime.onPlayerTick(player);
 				for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
 					ItemStack invStack = player.getInventory().getItem(i);
-					if (MeleeWeaponSystem.isMeleeWeapon(invStack) && !MeleeWeaponSystem.isInitialized(invStack)) {
-						// 外部模组已注册近战武器（或旧存档未初始化武器）获得时自动接入等级/品质/词条体系
-						int lvl = Math.max(1, com.zeroday.aozhe.AozheLevelService.data(player).level);
-						MeleeWeaponSystem.rollAndSave(invStack, player.getRandom(), lvl, MeleeWeaponSystem.nativeElement(invStack));
-						player.getInventory().setChanged();
-					}
 					if (MeleeWeaponSystem.isMeleeWeapon(invStack) && MeleeWeaponSystem.isInitialized(invStack)
 							&& !MeleeWeaponSystem.hasAppliedAttributes(invStack)) {
 						MeleeWeaponSystem.applyAttributes(invStack);

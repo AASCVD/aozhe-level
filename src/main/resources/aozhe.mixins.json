@@ -13,7 +13,8 @@
 		"ItemStackLayerRenderStateMixin",
 		"ItemFeatureRendererSubmitMixin",
 		"ItemFeatureRendererMixin",
-		"HudMixin"
+		"HudMixin",
+		"WorldBorderRendererMixin"
 	],
 	"mixins": [
 		"LivingEntityShieldMixin",
@@ -22,6 +23,8 @@
 		"LivingEntityHealMixin",
 		"MeleeWeaponDamageMixin",
 		"ArmorIncomingReductionMixin",
+		"LivingEntityDropContextMixin",
+		"EntityDeathDropStackMixin",
 		"CraftingWeaponQualityMixin"
 	],
 	"injectors": {

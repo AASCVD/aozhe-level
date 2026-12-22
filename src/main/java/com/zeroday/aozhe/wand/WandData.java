@@ -143,7 +143,9 @@ public record WandData(
 				double spellPowerBase = buf.readDouble();
 				boolean hasManaCost = buf.readBoolean();
 				double manaCostBase = buf.readDouble();
-				int attrCount = Math.max(0, Math.min(64, buf.readVarInt()));
+				// 测试法杖/完整图鉴法杖可含全部200条特殊属性；解码上限必须覆盖写入数量，
+				// 否则截断读取会残留字节，导致客户端 container_set_slot 包解码失败断线。
+				int attrCount = Math.max(0, Math.min(512, buf.readVarInt()));
 				List<WandSpecialAttr> attrs = new ArrayList<>();
 				for (int i = 0; i < attrCount; i++) {
 					attrs.add(new WandSpecialAttr(buf.readUtf(), buf.readDouble()));

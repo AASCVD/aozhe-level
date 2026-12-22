@@ -156,8 +156,14 @@ public class SpellVfxEntity extends Entity {
 					discard();
 				} else if (kind == 23 && tickCount > 30) {
 					discard();
-				} else if (kind == 32 && (syncedVfxStyle() == 1 ? tickCount > 20 : tickCount > 200)) {
-					discard();
+		} else if (kind == 32 && (syncedVfxStyle() == 1 ? tickCount > 20 : tickCount > 200)) {
+			discard();
+		} else if (kind == 33 && (syncedVfxStyle() < 0 ? tickCount > 26 : tickCount > 1400)) {
+			discard();
+		} else if (kind == 34 && (syncedVfxStyle() < 0 ? tickCount > 28 : tickCount > 42)) {
+			discard();
+		} else if (kind == 35 && ((syncedVfxStyle() == 2 || syncedVfxStyle() == 3) && tickCount > 80)) {
+			discard();
 				}
 			}
 			return;
@@ -176,6 +182,21 @@ public class SpellVfxEntity extends Entity {
 			if (syncedVfxStyle() == 1 && tickCount > 18) {
 				discard();
 			}
+			return;
+		}
+		if (kind == 33) {
+			// 奥能球飞行/蓄力由 ArcaneOrbManager 每 tick 推进；爆炸特效 26 tick 自动回收
+			if (syncedVfxStyle() < 0 && tickCount > 26) {
+				discard();
+			}
+			return;
+		}
+		if (kind == 34) {
+			// 自然攻击特效由客户端定时回收
+			return;
+		}
+		if (kind == 35) {
+			// 自然领域法阵由 NatureDomainManager 管理/淡出回收
 			return;
 		}
 		// 服务端：把附着宿主实体 id 同步给客户端，用于客户端逐帧跟随宿主插值位置

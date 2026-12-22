@@ -37,6 +37,11 @@ public final class AozheMenus {
 			AozheMod.id("melee_upgrade_table"),
 			new MenuType<>(com.zeroday.aozhe.menu.MeleeUpgradeMenu::new, FeatureFlags.VANILLA_SET));
 
+	public static final MenuType<com.zeroday.aozhe.menu.ManaCondenserMenu> MANA_CONDENSER = Registry.register(
+			BuiltInRegistries.MENU,
+			AozheMod.id("mana_condenser"),
+			new MenuType<>(com.zeroday.aozhe.menu.ManaCondenserMenu::new, FeatureFlags.VANILLA_SET));
+
 	private AozheMenus() {
 	}
 

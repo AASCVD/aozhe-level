@@ -26,6 +26,9 @@ public final class AozheCreativeTabs {
 					output.accept(AozheItems.ARCANE_BOLT);
 					output.accept(AozheItems.MANA_BOTTLE);
 					output.accept(AozheItems.EXP_BOTTLE);
+					output.accept(AozheItems.MANA_BOTTLE_BASIC);
+					output.accept(AozheItems.MANA_BOTTLE_MEDIUM);
+					output.accept(AozheItems.MANA_BOTTLE_ADVANCED);
 					output.accept(AozheItems.EXTREME_ICE_CORE);
 					output.accept(AozheItems.NATURE_CORE);
 					output.accept(AozheItems.NATURE_SWORD);
@@ -42,6 +45,7 @@ public final class AozheCreativeTabs {
 					output.accept(AozheItems.GUIDE_BOOK);
 					output.accept(AozheItems.WAND_REPAIRER);
 					output.accept(AozheItems.MELEE_UPGRADE_TABLE);
+					output.accept(AozheItems.MANA_CONDENSER);
 					output.accept(AozheItems.ALTAR_CORE);
 					output.accept(AozheItems.AETHER_ORE);
 					output.accept(AozheItems.DEEPSLATE_AETHER_ORE);

@@ -22,16 +22,12 @@ import java.util.Optional;
 /**
  * 宝箱额外战利品：所有原版箱子战利品表（minecraft:chests/*）结算后按概率追加：
  * - 随机耐久法杖（默认 8%）：随机种类 1..20、品质按掉落权重表、等级 1、剩余耐久 20%~100%；
- * - 随机魔法书（默认 12%）：随机已注册法术，品质按该法术固定技能书品质（复春/剑刃/爆雷=普通，圣骑士盾/冰锤/缠藤=优秀）。
+ * - 随机技能书（6.06%）：先按品质权重掷出书品质(普通75.4478%/优秀15%/精良5%/稀有3%/史诗1.5%/传说0.05%/神话0.002%/传奇0.0002%)，再只从原 maxQuality 等于该品质的法术池等概率抽取；书品质即该法术原 maxQuality。
  * 只影响新生成的箱子战利品；已存在的箱子不会补发。
  */
 public final class ChestLootManager {
 	public static final double WAND_CHANCE = 0.08;
-	public static final double BOOK_CHANCE = 0.12;
-	/** 史诗·圣光炮技能书：仅宝箱额外掉落，概率 1%（怪物携带概率 0；不由通用随机法术池产出）。 */
-	public static final double HOLY_CANNON_BOOK_CHANCE = 0.01;
-	/** 优秀·圣光福照技能书：仅宝箱额外掉落，概率 1%（怪物携带概率 0；不进入通用随机池）。 */
-	public static final double HOLY_BLESSING_BOOK_CHANCE = 0.01;
+	public static final double BOOK_CHANCE = 0.0606;
 	public static final double WAND_MIN_REMAINING_FRACTION = 0.20;
 
 	private ChestLootManager() {
@@ -60,12 +56,6 @@ public final class ChestLootManager {
 				drops.add(book);
 			}
 		}
-		if (random.nextDouble() < HOLY_CANNON_BOOK_CHANCE) {
-			drops.add(SkillBookItem.createStack(com.zeroday.aozhe.spell.HolyCannonSpell.ID, WandQuality.EPIC));
-		}
-		if (random.nextDouble() < HOLY_BLESSING_BOOK_CHANCE) {
-			drops.add(SkillBookItem.createStack(com.zeroday.aozhe.spell.HolyBlessingSpell.ID, WandQuality.UNCOMMON));
-		}
 	}
 
 	public static ItemStack createRandomWand(RandomSource random) {
@@ -84,16 +74,23 @@ public final class ChestLootManager {
 	}
 
 	public static ItemStack createRandomBook(RandomSource random) {
-		List<Spell> spells = new ArrayList<>(SpellRegistry.all());
-		// 傻瓜蛋(怪物携带 0.005%)、圣光炮/圣光福照(宝箱专属)与奥法飞行(15级自动获得)不进入通用随机法术池
-		spells.removeIf(spell -> spell.id().equals(com.zeroday.aozhe.spell.FlashTrapSpell.ID)
-				|| spell.id().equals(com.zeroday.aozhe.spell.HolyCannonSpell.ID)
-				|| spell.id().equals(com.zeroday.aozhe.spell.HolyBlessingSpell.ID)
-				|| !spell.canBeMobCarried());
+		// 先按宝箱技能书品质权重掷品质，再仅在该法术原 maxQuality 匹配的池子中抽取
+		WandQuality quality = WandQuality.rollWeighted(random);
+		List<Spell> spells = new ArrayList<>();
+		for (Spell spell : SpellRegistry.all()) {
+			if (spell.id().equals(com.zeroday.aozhe.spell.FlashTrapSpell.ID)
+					|| spell.id().equals(com.zeroday.aozhe.spell.ArcaneFlightSpell.ID)) {
+				continue;
+			}
+			if (spell.maxQuality() == quality) {
+				spells.add(spell);
+			}
+		}
 		if (spells.isEmpty()) {
 			return ItemStack.EMPTY;
 		}
 		Spell spell = spells.get(random.nextInt(spells.size()));
-		return SkillBookItem.createStack(spell.id(), SpellRegistry.maxQuality(spell.id()));
+		return SkillBookItem.createStack(spell.id(), spell.maxQuality());
 	}
+
 }

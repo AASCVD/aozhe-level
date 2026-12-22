@@ -120,6 +120,16 @@ public final class AozheBlocks {
 					.lightLevel(state -> 6)
 					.requiresCorrectToolForDrops()));
 
+	/** 法力凝聚器：按周围奥法浓度消耗奥石凝聚三种法力瓶。 */
+	public static final Block MANA_CONDENSER = register("mana_condenser", new com.zeroday.aozhe.block.ManaCondenserBlock(
+			BlockBehaviour.Properties.of()
+					.setId(blockKey("mana_condenser"))
+					.mapColor(MapColor.COLOR_CYAN)
+					.strength(3.5F, 6.0F)
+					.sound(SoundType.METAL)
+					.lightLevel(state -> 9)
+					.requiresCorrectToolForDrops()));
+
 	private AozheBlocks() {
 	}
 

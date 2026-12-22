@@ -191,7 +191,10 @@ public final class MeleeWeaponSystem {
 	public static void initializeDropWeapon(ServerLevel level, LivingEntity mob, ItemStack stack, RandomSource random) {
 		int mobLevel = 1;
 		if (mob instanceof Mob m) {
-			mobLevel = AozheMobLeveling.getOrAssignLevel(m, level);
+			Integer stored = AozheMobLeveling.getLevel(m);
+			if (stored != null && stored > 0) {
+				mobLevel = stored;
+			}
 		}
 		rollAndSave(stack, random, mobLevel, nativeElement(stack));
 		com.zeroday.aozhe.api.AozheEventApi.fireLootGenerate(stack, mobLevel, "mob_drop");

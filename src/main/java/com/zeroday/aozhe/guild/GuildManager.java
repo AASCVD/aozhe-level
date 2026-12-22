@@ -201,7 +201,8 @@ public final class GuildManager {
 	}
 
 	private static Path file(MinecraftServer server) {
-		return server.getServerDirectory().resolve("aozhe_guilds.json");
+		// 必须按存档隔离：旧版getServerDirectory()在版本/运行目录，导致所有新世界共用同一份公会数据
+		return server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("aozhe_guilds.json");
 	}
 
 	public static synchronized void load(MinecraftServer server) {
@@ -209,6 +210,9 @@ public final class GuildManager {
 		GUILDS.clear();
 		CORES.clear();
 		SHIELD_VFX.clear();
+		LAST_PUSH_MSG.clear();
+		LAST_PROTECT_MSG.clear();
+		LAST_SHIELD_HIT_MSG.clear();
 		try {
 			Path path = file(server);
 			if (Files.exists(path)) {
@@ -424,6 +428,7 @@ public final class GuildManager {
 		}
 		if (tickCounter % 20 == 0) {
 			ensureCores(server);
+			regenerateFromConcentration(server);
 			for (ServerPlayer online : server.getPlayerList().getPlayers()) {
 				applyDisplayName(online);
 			}
@@ -445,6 +450,42 @@ public final class GuildManager {
 					continue;
 				}
 				pushOutIfInside(g, player);
+			}
+		}
+	}
+
+	/** 公会保护罩与核心每秒按公会中心所在位置的奥法浓度恢复生命值。
+	 *  浓度归一化0..1：保护罩每秒恢复0.02%~0.50%最大护盾；核心每秒恢复0.01%~0.25%最大核心生命。 */
+	private static void regenerateFromConcentration(MinecraftServer server) {
+		for (Guild g : new ArrayList<>(GUILDS)) {
+			ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.tryParse(g.dimension)));
+			if (level == null) {
+				continue;
+			}
+			double cx = g.centerX();
+			double cz = g.centerZ();
+			double normalized = Math.max(0.0, Math.min(1.0, com.zeroday.aozhe.ArcaneConcentration.normalizedAt(level, cx, cz)));
+			double oldShield = g.shieldCurrent;
+			double oldCore = g.coreCurrent;
+			double shieldRate = 0.0002 + 0.0048 * normalized;
+			double coreRate = 0.0001 + 0.0024 * normalized;
+			if (g.shieldCurrent < g.shieldMax) {
+				g.shieldCurrent = Math.min(g.shieldMax, g.shieldCurrent + g.shieldMax * shieldRate);
+			}
+			if (g.coreCurrent > 0.0 && g.coreCurrent < g.coreMax) {
+				g.coreCurrent = Math.min(g.coreMax, g.coreCurrent + g.coreMax * coreRate);
+			}
+			if (g.shieldCurrent != oldShield || g.coreCurrent != oldCore) {
+				ensureShieldVfx(g, server);
+				GuildCoreEntity core = CORES.get(g.id);
+				if (core != null && !core.isRemoved()) {
+					core.setHealth((float) Math.max(1.0, Math.min(g.coreMax, g.coreCurrent)));
+				}
+				for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+					if (g.contains(online.getUUID())) {
+						sendState(online, g, false);
+					}
+				}
 			}
 		}
 	}

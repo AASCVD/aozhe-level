@@ -42,6 +42,12 @@ public final class AozheItems {
 			new Item.Properties().setId(itemKey("mana_bottle")).stacksTo(16), true));
 	public static final Item EXP_BOTTLE = register("exp_bottle", new AozheBottleItem(
 			new Item.Properties().setId(itemKey("exp_bottle")).stacksTo(16), false));
+	public static final Item MANA_BOTTLE_BASIC = register("mana_bottle_basic", new com.zeroday.aozhe.item.ManaBottleItem(
+			new Item.Properties().setId(itemKey("mana_bottle_basic")).stacksTo(16), 100, "mana_bottle.basic"));
+	public static final Item MANA_BOTTLE_MEDIUM = register("mana_bottle_medium", new com.zeroday.aozhe.item.ManaBottleItem(
+			new Item.Properties().setId(itemKey("mana_bottle_medium")).stacksTo(16), 500, "mana_bottle.medium"));
+	public static final Item MANA_BOTTLE_ADVANCED = register("mana_bottle_advanced", new com.zeroday.aozhe.item.ManaBottleItem(
+			new Item.Properties().setId(itemKey("mana_bottle_advanced")).stacksTo(16), 1000, "mana_bottle.advanced"));
 
 	public static final Item ALTAR_CORE = register("altar_core", new BlockItem(AozheBlocks.ALTAR_CORE,
 			new Item.Properties().setId(itemKey("altar_core")).useBlockDescriptionPrefix()));
@@ -106,6 +112,10 @@ public final class AozheItems {
 	/** 近战武器升级台（方块物品）。 */
 	public static final Item MELEE_UPGRADE_TABLE = register("melee_upgrade_table", new BlockItem(AozheBlocks.MELEE_UPGRADE_TABLE,
 			new Item.Properties().setId(itemKey("melee_upgrade_table")).useBlockDescriptionPrefix()));
+
+	/** 法力凝聚器方块物品。 */
+	public static final Item MANA_CONDENSER = register("mana_condenser", new BlockItem(AozheBlocks.MANA_CONDENSER,
+			new Item.Properties().setId(itemKey("mana_condenser")).useBlockDescriptionPrefix()));
 
 	/** 自然核心：升级自然系技能的必需品（如自然爆及既有自然元素法术）。 */
 	public static final Item NATURE_CORE = register("nature_core", new Item(

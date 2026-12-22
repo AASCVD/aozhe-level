@@ -189,7 +189,9 @@ public final class MeleeAffixPanel {
 		int rightSpace = container.width - (tx + tw) - gap - 4;
 		boolean placeRight = rightSpace >= leftSpace;
 		int chosenSpace = placeRight ? rightSpace : leftSpace;
-		panelW = Math.min(360, Math.max(100, chosenSpace));
+		// 先按最大可用宽度排版并测量自然内容宽度，再收缩到实际需要（最多360），避免单条词条也出现巨大空框
+		int availableW = Math.min(360, Math.max(100, chosenSpace));
+		panelW = availableW;
 		int maxTextWidth = panelW - 16;
 		List<PanelLine> lines = new ArrayList<>();
 		String[] titleKey = new String[1];
@@ -199,9 +201,24 @@ public final class MeleeAffixPanel {
 			lastStack = ItemStack.EMPTY;
 			return;
 		}
+		int naturalW = 0;
+		for (PanelLine line : lines) {
+			naturalW = Math.max(naturalW, font.width(line.text()));
+		}
+		Component titleForSize = Component.translatable(titleKey[0], entryCount);
+		Component hintForSize = Component.translatable("tooltip.aozhe.melee.panel_hint");
+		int headerW = font.width(titleForSize) + font.width(hintForSize) + 24;
+		int widthByContent = Math.max(120, Math.max(naturalW + 18, headerW));
+		panelW = Math.min(availableW, widthByContent);
+		if (panelW - 16 != maxTextWidth) {
+			lines.clear();
+			buildLines(stack, lines, titleKey, font, panelW - 16);
+		}
 		int rowH = font.lineHeight + 1;
-		panelH = Math.min(container.height - 12, 280);
-		int bodyRows = Math.max(1, (panelH - 40) / rowH);
+		int maxPanelH = Math.min(container.height - 12, 280);
+		int maxBodyRows = Math.max(1, (maxPanelH - 40) / rowH);
+		int bodyRows = Math.max(1, Math.min(lines.size(), maxBodyRows));
+		panelH = Math.min(maxPanelH, 39 + bodyRows * rowH);
 		maxScroll = Math.max(0, lines.size() - bodyRows);
 		scroll = Math.max(0, Math.min(maxScroll, scroll));
 		int px = placeRight ? tx + tw + gap : tx - panelW - gap;

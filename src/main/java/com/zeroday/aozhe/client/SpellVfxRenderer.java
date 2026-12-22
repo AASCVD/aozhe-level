@@ -164,13 +164,19 @@ public final class SpellVfxRenderer extends EntityRenderer<SpellVfxEntity, Spell
 			} else if (state.kind == 28) {
 				renderFallingIce(vertexConsumer, pose, state, right, up);
 			} else if (state.kind == 29) {
-				renderGuildShield(vertexConsumer, pose, state, right, up);
+				// 公会边界已改为原版 WorldBorderRenderer 管线绘制(GuildWorldBorderRenderer)
 			} else if (state.kind == 30) {
 				renderHolyBeam(vertexConsumer, pose, state, right, up);
 			} else if (state.kind == 31) {
 				renderHolyBlessing(vertexConsumer, pose, state, right, up);
 			} else if (state.kind == 32) {
 				renderNatureOrb(vertexConsumer, pose, state, right, up);
+			} else if (state.kind == 33) {
+				renderArcaneOrb(vertexConsumer, pose, state, right, up);
+			} else if (state.kind == 34) {
+				renderNatureAttack(vertexConsumer, pose, state, right, up);
+			} else if (state.kind == 35) {
+				renderNatureDomain(vertexConsumer, pose, state, right, up);
 			}
 		});
 	}
@@ -202,6 +208,825 @@ public final class SpellVfxRenderer extends EntityRenderer<SpellVfxEntity, Spell
 		}
 	}
 
+	/** 奥能大球：style>=0 蓄力/飞行球（半径随充能%增长），style<0 爆炸扩散。 */
+	private static void renderArcaneOrb(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState state,
+			Vector3f right, Vector3f up) {
+		float[] violet = {0.68F, 0.36F, 1.0F};
+		float[] arcane = {0.42F, 0.72F, 1.0F};
+		float[] core = {0.92F, 0.86F, 1.0F};
+		float age = state.entityAge;
+		if (state.vfxStyle < 0) {
+			int charge = Math.max(0, -state.vfxStyle - 2);
+			float radius = 5.0F * (float) Math.pow(1.02, charge / 2.0);
+			float t = Math.max(0.0F, Math.min(1.0F, age / 26.0F));
+			float alpha = (1.0F - t) * 0.95F;
+			billboardOrb(vc, pose, right, up, 0.0, 0.0, 0.0, radius * (0.25F + t * 0.95F), violet, alpha);
+			billboardOrb(vc, pose, right, up, 0.0, 0.0, 0.0, radius * (0.12F + t * 0.48F), core, alpha * 0.65F);
+			billboardRing(vc, pose, right, up, 0.0, 0.0, 0.0, radius * (0.25F + t * 1.05F), 0.22 + t * 0.18, arcane, alpha * 0.85F, 34);
+			groundRing(vc, pose, 0.0, -1.0, 0.0, radius * (0.22F + t * 1.0F), 0.16 + t * 0.12F, violet, alpha * 0.6F, 30);
+		} else {
+			float scale = (float) Math.pow(1.02, Math.max(0, state.vfxStyle) / 2.0);
+			float pulse = 1.0F + 0.10F * (float) Math.sin(age * 0.55F);
+			billboardOrb(vc, pose, right, up, 0.0, 0.0, 0.0, 0.52F * scale * pulse, violet, 0.92F);
+			billboardOrb(vc, pose, right, up, 0.0, 0.0, 0.0, 0.27F * scale * pulse, core, 0.65F);
+			billboardRing(vc, pose, right, up, 0.0, 0.0, 0.0, 0.78F * scale * pulse, 0.10 + 0.04F * scale, arcane, 0.75F, 24);
+			for (int i = 0; i < 5; i++) {
+				double angle = age * 0.16 + i * (Math.PI * 2.0 / 5.0);
+				double sx = Math.cos(angle) * 0.68 * scale;
+				double sy = Math.sin(angle * 1.25) * 0.46 * scale;
+				billboardOrb(vc, pose, right, up, sx, sy, 0.0, 0.10 * scale, arcane, 0.8F);
+			}
+		}
+	}
+
+	/** 自然12法术专属特效：每个法术独立射线与独立落点表现，不复用同一套母版。 */
+	private static void renderNatureAttack(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState state,
+			Vector3f right, Vector3f up) {
+		int style = state.vfxStyle;
+		if (style < 0) {
+			int idx = Math.max(0, Math.min(11, -style - 1));
+			switch (idx) {
+				case 0 -> natureBeamThornLong(vc, pose, state, right, up);
+				case 1 -> natureBeamThornClose(vc, pose, state, right, up);
+				case 2 -> natureBeamThornSpread(vc, pose, state, right, up);
+				case 3 -> natureBeamBriarRing(vc, pose, state, right, up);
+				case 4 -> natureBeamParasite(vc, pose, state, right, up);
+				case 5 -> natureBeamStrangle(vc, pose, state, right, up);
+				case 6 -> natureBeamSpore(vc, pose, state, right, up);
+				case 7 -> natureBeamBloom(vc, pose, state, right, up);
+				case 8 -> natureBeamTreeLance(vc, pose, state, right, up);
+				case 9 -> natureBeamTreeSlam(vc, pose, state, right, up);
+				case 10 -> natureBeamForest(vc, pose, state, right, up);
+				default -> natureBeamWorldroot(vc, pose, state, right, up);
+			}
+		} else {
+			int idx = Math.max(0, Math.min(11, style / 100));
+			float radius = Math.max(1, style % 100);
+			switch (idx) {
+				case 0 -> natureBurstThornLong(vc, pose, state, right, up, radius);
+				case 1 -> natureBurstThornClose(vc, pose, state, right, up, radius);
+				case 2 -> natureBurstThornSpread(vc, pose, state, right, up, radius);
+				case 3 -> natureBurstBriarRing(vc, pose, state, right, up, radius);
+				case 4 -> natureBurstParasite(vc, pose, state, right, up, radius);
+				case 5 -> natureBurstStrangle(vc, pose, state, right, up, radius);
+				case 6 -> natureBurstSpore(vc, pose, state, right, up, radius);
+				case 7 -> natureBurstBloom(vc, pose, state, right, up, radius);
+				case 8 -> natureBurstTreeLance(vc, pose, state, right, up, radius);
+				case 9 -> natureBurstTreeSlam(vc, pose, state, right, up, radius);
+				case 10 -> natureBurstForest(vc, pose, state, right, up, radius);
+				default -> natureBurstWorldroot(vc, pose, state, right, up, radius);
+			}
+		}
+	}
+
+	private static final float[] N_DARK = {0.10F, 0.32F, 0.15F};
+	private static final float[] N_GREEN = {0.32F, 0.80F, 0.38F};
+	private static final float[] N_LIGHT = {0.72F, 1.0F, 0.62F};
+	private static final float[] N_WHITE = {0.96F, 1.0F, 0.92F};
+	private static final float[] N_GOLD = {1.0F, 0.82F, 0.34F};
+	private static final float[] N_BARK = {0.42F, 0.25F, 0.12F};
+	private static final float[] N_BARKL = {0.72F, 0.48F, 0.25F};
+	private static final float[] N_TEAL = {0.38F, 0.86F, 0.72F};
+	private static final float[] N_RED = {0.95F, 0.30F, 0.28F};
+
+	private static double nLen(SpellVfxRenderState st) {
+		double ex = st.linkEndX, ey = st.linkEndY, ez = st.linkEndZ;
+		return Math.sqrt(ex * ex + ey * ey + ez * ez);
+	}
+	private static double nX(SpellVfxRenderState st, double t) { return st.linkEndX * t; }
+	private static double nY(SpellVfxRenderState st, double t) { return st.linkEndY * t; }
+	private static double nZ(SpellVfxRenderState st, double t) { return st.linkEndZ * t; }
+	private static float nLife(SpellVfxRenderState st, float dur) {
+		return Math.max(0.0F, 1.0F - st.entityAge / dur);
+	}
+
+	/** 0 藤刺·远袭：一道直线藤矛，螺旋三叶刃，尖端白芯；落点单点贯穿刺。 */
+	private static void natureBeamThornLong(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u) {
+		double len = nLen(st);
+		if (len < 0.05) return;
+		float a = nLife(st, 16) * 0.95F + 0.05F;
+		int segs = Math.max(16, (int) Math.min(44, len * 1.5));
+		for (int i = 0; i <= segs; i++) {
+			double t = i / (double) segs;
+			double px = nX(st, t), py = nY(st, t), pz = nZ(st, t);
+			float env = (float) (0.4 + 0.6 * Math.sin(Math.PI * t));
+			billboardOrb(vc, pose, r, u, px, py, pz, 0.10 * env, N_DARK, 0.35F * a);
+			billboardDiamond(vc, pose, r, u, px, py, pz, 0.14 * env, N_GREEN, 0.9F * a);
+			billboardDiamond(vc, pose, r, u, px, py, pz, 0.055 * env, N_WHITE, 0.98F * a);
+			if (i % 5 == 0) {
+				double side = (i % 10 == 0 ? 0.30 : -0.30) * env;
+				billboardDiamond(vc, pose, r, u, px + r.x * side, py + r.y * side, pz + r.z * side, 0.16 * env, N_LIGHT, 0.85F * a);
+			}
+		}
+		billboardRing(vc, pose, r, u, nX(st, 1), nY(st, 1), nZ(st, 1), 0.34 + 0.08 * Math.sin(st.entityAge * 0.5), 0.06, N_LIGHT, 0.8F * a, 22);
+	}
+	private static void natureBurstThornLong(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u, float rad) {
+		float t = Math.min(1, st.entityAge / 24.0F);
+		float a = (1 - t) * 0.95F;
+		for (int i = 0; i < 6; i++) {
+			double ang = i * Math.PI / 3.0 + 0.3;
+			double rr = 0.3 + t * 1.1;
+			billboardDiamond(vc, pose, r, u, Math.cos(ang) * rr, Math.sin(ang) * rr * 0.6, Math.sin(ang) * rr, 0.22 * (1 - t * 0.5), N_GREEN, 0.85F * a);
+			billboardDiamond(vc, pose, r, u, Math.cos(ang) * rr, Math.sin(ang) * rr * 0.6, Math.sin(ang) * rr, 0.09 * (1 - t * 0.5), N_WHITE, 0.95F * a);
+		}
+		billboardOrb(vc, pose, r, u, 0, 0, 0, 0.34 * (1 - t * 0.6), N_LIGHT, 0.65F * a);
+		billboardRing(vc, pose, r, u, 0, 0, 0, 0.35 + t * 1.2, 0.045, N_GREEN, 0.7F * a, 20);
+	}
+
+	/** 1 藤刺·近绽：短距五股尖刺扇形收束，尖端白花；落点多瓣尖刺贴脸爆开。 */
+	private static void natureBeamThornClose(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u) {
+		double len = nLen(st);
+		if (len < 0.05) return;
+		float a = nLife(st, 16) * 0.95F + 0.05F;
+		for (int k = -2; k <= 2; k++) {
+			double spread = k * 0.16;
+			for (int i = 3; i <= 14; i++) {
+				double t = i / 14.0;
+				double f = 1.0 - t;
+				double off = spread * (1.0 - f * 0.65);
+				double px = nX(st, t) + (r.x * Math.cos(k) + u.x * Math.sin(k)) * off;
+				double py = nY(st, t) + (r.y * Math.cos(k) + u.y * Math.sin(k)) * off;
+				double pz = nZ(st, t) + (r.z * Math.cos(k) + u.z * Math.sin(k)) * off;
+				billboardDiamond(vc, pose, r, u, px, py, pz, (k == 0 ? 0.17 : 0.11) * (0.5 + 0.5 * f), k == 0 ? N_LIGHT : N_GREEN, 0.88F * a);
+				if (i % 4 == 0) billboardDiamond(vc, pose, r, u, px, py, pz, 0.05, N_WHITE, 0.98F * a);
+			}
+		}
+		billboardOrb(vc, pose, r, u, nX(st, 1), nY(st, 1), nZ(st, 1), 0.42, N_LIGHT, 0.55F * a);
+	}
+	private static void natureBurstThornClose(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u, float rad) {
+		float t = Math.min(1, st.entityAge / 22.0F);
+		float a = (1 - t) * 0.96F;
+		float rr = rad * (0.3F + 0.7F * t);
+		for (int i = 0; i < 9; i++) {
+			double ang = i * (Math.PI * 2.0 / 9.0) + st.seedId * 0.2;
+			double px = Math.cos(ang) * rr, pz = Math.sin(ang) * rr;
+			billboardOrb(vc, pose, r, u, px * 0.75, 0.15, pz * 0.75, rr * 0.34F, N_GREEN, 0.58F * a);
+			billboardDiamond(vc, pose, r, u, px, 0.15, pz, rr * 0.25F, N_LIGHT, 0.9F * a);
+			billboardDiamond(vc, pose, r, u, px, 0.15, pz, rr * 0.085F, N_WHITE, 0.98F * a);
+		}
+		billboardDiamond(vc, pose, r, u, 0, 0.1, 0, rr * 0.32F, N_WHITE, 0.95F * a);
+		billboardRing(vc, pose, r, u, 0, 0, 0, rr * 1.2F, 0.07F, N_LIGHT, 0.8F * a, 24);
+	}
+
+	/** 2 藤刺·蔓延：三条分叉藤蔓沿距离波浪扩展，尖端各自开小刺花；落点三连小爆发。 */
+	private static void natureBeamThornSpread(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u) {
+		double len = nLen(st);
+		if (len < 0.05) return;
+		float a = nLife(st, 20) * 0.95F + 0.05F;
+		for (int branch = 0; branch < 3; branch++) {
+			double base = -0.55 + branch * 0.55;
+			for (int i = 4; i <= 32; i++) {
+				double t = i / 32.0;
+				double wave = Math.sin(t * 9.0 + branch * 2.1 + st.entityAge * 0.12) * 0.35;
+				double off = base + wave * (0.4 + t);
+				double px = nX(st, t) + r.x * off, py = nY(st, t) + r.y * off, pz = nZ(st, t) + r.z * off;
+				billboardDiamond(vc, pose, r, u, px, py, pz, 0.105, branch == 1 ? N_LIGHT : N_GREEN, 0.86F * a);
+				if (i % 7 == 0) billboardDiamond(vc, pose, r, u, px + r.x * 0.15, py + r.y * 0.15, pz + r.z * 0.15, 0.14, N_DARK, 0.72F * a);
+			}
+			double ex = nX(st, 1), ey = nY(st, 1), ez = nZ(st, 1);
+			billboardDiamond(vc, pose, r, u, ex + r.x * (base - 1.2), ey + r.y * (base - 1.2), ez + r.z * (base - 1.2), 0.26, N_GOLD, 0.72F * a);
+		}
+	}
+	private static void natureBurstThornSpread(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u, float rad) {
+		float t = Math.min(1, st.entityAge / 32.0F);
+		float a = (1 - t) * 0.95F;
+		for (int b = 0; b < 3; b++) {
+			double ang = b * (Math.PI * 2.0 / 3.0) + 0.5;
+			double ox = Math.cos(ang) * rad * 0.55, oz = Math.sin(ang) * rad * 0.55;
+			double tr = 0.35 + t * rad * 0.42;
+			billboardOrb(vc, pose, r, u, ox, 0.15, oz, tr * 0.9F, N_GREEN, 0.48F * a);
+			billboardRing(vc, pose, r, u, ox, 0.15, oz, tr, 0.07, N_LIGHT, 0.86F * a, 20);
+			for (int i = 0; i < 6; i++) {
+				double a2 = i * 1.05 + b;
+				billboardDiamond(vc, pose, r, u, ox + Math.cos(a2) * tr, 0.2, oz + Math.sin(a2) * tr, 0.15, N_LIGHT, 0.9F * a);
+			}
+			for (int k = 1; k <= 4; k++) {
+				double tt = k / 4.0;
+				billboardDiamond(vc, pose, r, u, ox * tt, 0.15 + Math.sin(tt * Math.PI) * 0.35, oz * tt, 0.10, N_GREEN, 0.72F * a);
+			}
+		}
+		billboardDiamond(vc, pose, r, u, 0, 0.1, 0, rad * 0.12F, N_GOLD, 0.7F * a);
+	}
+
+	/** 3 藤刺·荆棘环：双螺旋藤环沿射线缠绕，圈圈收紧；落点旋转荆棘花环。 */
+	private static void natureBeamBriarRing(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u) {
+		double len = nLen(st);
+		if (len < 0.05) return;
+		float a = nLife(st, 18) * 0.95F + 0.05F;
+		double spin = st.entityAge * 0.3 + st.seedId;
+		for (int i = 4; i <= 28; i++) {
+			double t = i / 28.0;
+			double ang = t * 10.0 + spin;
+			double rad = 0.42 + 0.14 * Math.sin(t * 6.0);
+			for (int k = 0; k < 2; k++) {
+				double a2 = ang + k * Math.PI;
+				double ox = (r.x * Math.cos(a2) + u.x * Math.sin(a2)) * rad;
+				double oy = (r.y * Math.cos(a2) + u.y * Math.sin(a2)) * rad;
+				double oz = (r.z * Math.cos(a2) + u.z * Math.sin(a2)) * rad;
+				billboardOrb(vc, pose, r, u, nX(st, t) + ox, nY(st, t) + oy, nZ(st, t) + oz, 0.11, k == 0 ? N_GREEN : N_DARK, 0.82F * a);
+				if (i % 3 == 0) billboardDiamond(vc, pose, r, u, nX(st, t) + ox, nY(st, t) + oy, nZ(st, t) + oz, 0.16, N_LIGHT, 0.92F * a);
+			}
+		}
+		for (int i = 0; i < 4; i++) {
+			double t = ((st.entityAge * 0.09 + i * 0.25) % 1.0);
+			billboardRing(vc, pose, r, u, nX(st, t), nY(st, t), nZ(st, t), 0.45, 0.055, N_LIGHT, 0.72F * a, 20);
+		}
+	}
+	private static void natureBurstBriarRing(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u, float rad) {
+		float t = Math.min(1, st.entityAge / 32.0F);
+		float a = (1 - t) * 0.95F;
+		float rr = rad * (0.25F + 0.75F * t);
+		double spin = st.entityAge * 0.13;
+		for (int i = 0; i < 18; i++) {
+			double ang = i * (Math.PI * 2.0 / 18.0) + spin;
+			double ox = Math.cos(ang) * rr, oz = Math.sin(ang) * rr;
+			billboardOrb(vc, pose, r, u, ox, 0.15, oz, 0.17, i % 2 == 0 ? N_GREEN : N_DARK, 0.8F * a);
+			double thorn = (i % 3 == 0 ? 1.45 : 0.9);
+			billboardDiamond(vc, pose, r, u, ox * thorn, 0.15 + (i % 2) * 0.15, oz * thorn, 0.20, i % 3 == 0 ? N_LIGHT : N_GREEN, 0.9F * a);
+			if (i % 6 == 0) billboardDiamond(vc, pose, r, u, ox * 0.7, 0.15, oz * 0.7, 0.08, N_WHITE, 0.95F * a);
+		}
+		billboardDiamond(vc, pose, r, u, 0, 0.1, 0, rr * 0.18F, N_GOLD, 0.82F * a);
+		groundRing(vc, pose, 0, -0.95, 0, rr * 0.9F, 0.07F, N_GREEN, 0.65F * a, 28);
+	}
+
+	/** 4 寄生藤：粗螺旋藤+逆流向施法者的吸血管+红芯；落点种荚裂开、液滴逆流。 */
+	private static void natureBeamParasite(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u) {
+		double len = nLen(st);
+		if (len < 0.05) return;
+		float a = nLife(st, 22) * 0.95F + 0.05F;
+		for (int i = 3; i <= 30; i++) {
+			double t = i / 30.0;
+			double ang = t * 15.0 - st.entityAge * 0.35;
+			double ox = (r.x * Math.cos(ang) + u.x * Math.sin(ang)) * 0.28;
+			double oy = (r.y * Math.cos(ang) + u.y * Math.sin(ang)) * 0.28;
+			double oz = (r.z * Math.cos(ang) + u.z * Math.sin(ang)) * 0.28;
+			billboardOrb(vc, pose, r, u, nX(st, t) + ox, nY(st, t) + oy, nZ(st, t) + oz, 0.15, N_DARK, 0.72F * a);
+			billboardDiamond(vc, pose, r, u, nX(st, t) + ox * 0.7, nY(st, t) + oy * 0.7, nZ(st, t) + oz * 0.7, 0.10, N_GREEN, 0.86F * a);
+		}
+		for (int i = 0; i < 8; i++) {
+			double t = 1.0 - ((st.entityAge * 0.055 + i / 8.0) % 1.0);
+			double off = 0.42 * Math.sin(t * 24.0 + i);
+			billboardOrb(vc, pose, r, u, nX(st, t) + r.x * off, nY(st, t) + r.y * off, nZ(st, t) + r.z * off, 0.10, i % 2 == 0 ? N_RED : N_LIGHT, 0.85F * a);
+		}
+		billboardOrb(vc, pose, r, u, nX(st, 1), nY(st, 1), nZ(st, 1), 0.34, N_RED, 0.55F * a);
+	}
+	private static void natureBurstParasite(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u, float rad) {
+		float t = Math.min(1, st.entityAge / 32.0F);
+		float a = (1 - t) * 0.95F;
+		float rr = rad * (0.25F + 0.75F * t);
+		billboardOrb(vc, pose, r, u, 0, 0.1, 0, rr * 0.62F, N_BARK, 0.68F * a);
+		billboardOrb(vc, pose, r, u, 0, 0.1, 0, rr * 0.40F, N_DARK, 0.7F * a);
+		billboardOrb(vc, pose, r, u, 0, 0.15, 0, rr * 0.22F + 0.05F * (float) Math.sin(st.entityAge * 0.4), N_RED, 0.85F * a);
+		billboardDiamond(vc, pose, r, u, 0, 0.15, 0, rr * 0.09F, N_WHITE, 0.95F * a);
+		for (int i = 0; i < 10; i++) {
+			double ang = i * (Math.PI * 2.0 / 10.0) + st.entityAge * 0.04;
+			for (int s = 0; s < 4; s++) {
+				double k = s / 4.0;
+				double q = rr * (1.15 - 0.75 * k);
+				billboardDiamond(vc, pose, r, u, Math.cos(ang + k * 0.8) * q, 0.1 + k * 0.35, Math.sin(ang + k * 0.8) * q, 0.12, k > 0.5 ? N_GREEN : N_DARK, 0.82F * a);
+			}
+		}
+		for (int i = 0; i < 9; i++) {
+			double ang = i * 1.6 + st.entityAge * 0.06;
+			double q = rr * (0.4 + 0.6 * ((st.entityAge * 0.04 + i * 0.17) % 1.0));
+			billboardOrb(vc, pose, r, u, Math.cos(ang) * q, 0.4 + q * 0.5, Math.sin(ang) * q, 0.10, i % 2 == 0 ? N_RED : N_LIGHT, 0.82F * a);
+		}
+	}
+
+	/** 5 绞杀藤：双股粗藤麻花交叉缠绕+收紧节环；落点X形绞索与断裂木芯。 */
+	private static void natureBeamStrangle(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u) {
+		double len = nLen(st);
+		if (len < 0.05) return;
+		float a = nLife(st, 18) * 0.95F + 0.05F;
+		for (int i = 3; i <= 32; i++) {
+			double t = i / 32.0;
+			double s = Math.sin(t * 12.0 + st.entityAge * 0.1) * 0.34;
+			for (int k = 0; k < 2; k++) {
+				double off = k == 0 ? s : -s;
+				billboardOrb(vc, pose, r, u, nX(st, t) + r.x * off, nY(st, t) + r.y * off, nZ(st, t) + r.z * off, 0.17, k == 0 ? N_GREEN : N_BARKL, 0.82F * a);
+				billboardDiamond(vc, pose, r, u, nX(st, t) + r.x * off, nY(st, t) + r.y * off, nZ(st, t) + r.z * off, 0.10, k == 0 ? N_LIGHT : N_BARK, 0.8F * a);
+			}
+			if (i % 5 == 0) billboardRing(vc, pose, r, u, nX(st, t), nY(st, t), nZ(st, t), 0.35, 0.05, N_LIGHT, 0.68F * a, 18);
+		}
+	}
+	private static void natureBurstStrangle(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u, float rad) {
+		float t = Math.min(1, st.entityAge / 30.0F);
+		float a = (1 - t) * 0.95F;
+		float rr = rad * (1.0F - t * 0.65F);
+		billboardOrb(vc, pose, r, u, 0, 0.15, 0, rr * 0.30F, N_BARK, 0.75F * a);
+		billboardOrb(vc, pose, r, u, 0, 0.2, 0, rr * 0.18F, N_RED, 0.82F * a);
+		for (int i = 0; i < 4; i++) {
+			double ang = i * Math.PI / 2.0 + st.entityAge * 0.04;
+			for (int s = 1; s <= 5; s++) {
+				double q = rr * s / 5.0;
+				billboardOrb(vc, pose, r, u, Math.cos(ang) * q, 0.15 + 0.25 * Math.sin(s), Math.sin(ang) * q, 0.20 - s * 0.015, i % 2 == 0 ? N_DARK : N_BARKL, 0.82F * a);
+				billboardDiamond(vc, pose, r, u, Math.cos(ang) * q, 0.15 + 0.25 * Math.sin(s), Math.sin(ang) * q, 0.10, N_LIGHT, 0.75F * a);
+			}
+		}
+		for (int i = 0; i < 3; i++) billboardRing(vc, pose, r, u, 0, 0.15, 0, Math.max(0.22, rr * (1.0F - i * 0.22F)), 0.07, N_GREEN, 0.72F * a, 22);
+		groundRing(vc, pose, 0, -0.95, 0, rr * 0.9F, 0.07, N_BARKL, 0.55F * a, 22);
+	}
+
+	/** 6 孢子云：无实心射线，改为漂浮孢子团与蘑菇伞盖沿途散播；落点蘑菇云+孢子雨。 */
+	private static void natureBeamSpore(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u) {
+		double len = nLen(st);
+		if (len < 0.05) return;
+		float a = nLife(st, 24) * 0.9F + 0.05F;
+		for (int i = 0; i < 22; i++) {
+			double t = (i / 22.0 + st.entityAge * 0.025) % 1.0;
+			double ox = Math.sin(i * 2.1 + st.entityAge * 0.16) * 0.38 * (0.5 + t);
+			double oy = Math.cos(i * 1.7 + st.entityAge * 0.12) * 0.26 * (0.5 + t);
+			double oz = Math.sin(i * 1.3 + st.entityAge * 0.11) * 0.30 * (0.5 + t);
+			billboardOrb(vc, pose, r, u, nX(st, t) + ox, nY(st, t) + oy, nZ(st, t) + oz, 0.16 + (i % 3) * 0.05,
+					i % 3 == 0 ? N_TEAL : (i % 3 == 1 ? N_LIGHT : N_GREEN), 0.42F * a);
+			if (i % 4 == 0) billboardDiamond(vc, pose, r, u, nX(st, t) + ox, nY(st, t) + oy, nZ(st, t) + oz, 0.07, N_WHITE, 0.8F * a);
+		}
+		billboardOrb(vc, pose, r, u, nX(st, 1), nY(st, 1), nZ(st, 1), 0.48, N_TEAL, 0.52F * a);
+		billboardOrb(vc, pose, r, u, nX(st, 1), nY(st, 1) + 0.16, nZ(st, 1), 0.30, N_LIGHT, 0.62F * a);
+	}
+	private static void natureBurstSpore(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u, float rad) {
+		float t = Math.min(1, st.entityAge / 36.0F);
+		float a = (1 - t) * 0.92F;
+		float rr = rad * (0.30F + 0.70F * t);
+		for (int i = 0; i < 6; i++) billboardOrb(vc, pose, r, u, 0, 0.1 + i * rr * 0.08, 0, rr * 0.13F, N_WHITE, 0.62F * a);
+		for (int i = 0; i < 9; i++) {
+			double ang = i * (Math.PI * 2.0 / 9.0);
+			billboardOrb(vc, pose, r, u, Math.cos(ang) * rr * 0.55F, rr * 0.55F + 0.1, Math.sin(ang) * rr * 0.55F, rr * 0.34F,
+					i % 2 == 0 ? N_TEAL : N_GREEN, 0.58F * a);
+		}
+		billboardOrb(vc, pose, r, u, 0, rr * 0.62F, 0, rr * 0.42F, N_LIGHT, 0.68F * a);
+		for (int i = 0; i < 18; i++) {
+			double ang = i * 1.3 + st.entityAge * 0.08;
+			double q = rr * (0.3 + 0.7 * ((st.entityAge * 0.035 + i * 0.073) % 1.0));
+			double y = 0.15 + (i % 5) * rr * 0.16;
+			billboardOrb(vc, pose, r, u, Math.cos(ang) * q, y, Math.sin(ang) * q, 0.11 + (i % 2) * 0.04,
+					i % 3 == 0 ? N_GOLD : (i % 3 == 1 ? N_LIGHT : N_TEAL), 0.74F * a);
+		}
+		groundRing(vc, pose, 0, -0.95, 0, rr, 0.06F, N_TEAL, 0.48F * a, 28);
+	}
+
+	/** 7 花语领域：沿射线飞舞的花瓣链与金粉；落点巨型花冠+多层治疗光环+上升心形光点。 */
+	private static void natureBeamBloom(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u) {
+		double len = nLen(st);
+		if (len < 0.05) return;
+		float a = nLife(st, 20) * 0.92F + 0.05F;
+		for (int k = 0; k < 6; k++) {
+			for (int i = 2; i <= 20; i++) {
+				double t = i / 20.0;
+				double ang = t * 9.0 + k * (Math.PI * 2.0 / 6.0) - st.entityAge * 0.2;
+				double q = 0.28 + 0.12 * Math.sin(t * 5.0 + k);
+				double ox = (r.x * Math.cos(ang) + u.x * Math.sin(ang)) * q;
+				double oy = (r.y * Math.cos(ang) + u.y * Math.sin(ang)) * q;
+				double oz = (r.z * Math.cos(ang) + u.z * Math.sin(ang)) * q;
+				billboardDiamond(vc, pose, r, u, nX(st, t) + ox, nY(st, t) + oy, nZ(st, t) + oz, 0.15,
+						k % 2 == 0 ? N_LIGHT : (k % 3 == 0 ? N_GOLD : N_GREEN), 0.82F * a);
+				if (i % 4 == 0) billboardDiamond(vc, pose, r, u, nX(st, t) + ox, nY(st, t) + oy, nZ(st, t) + oz, 0.06, N_WHITE, 0.95F * a);
+			}
+		}
+		billboardOrb(vc, pose, r, u, nX(st, 1), nY(st, 1), nZ(st, 1), 0.38, N_GOLD, 0.6F * a);
+	}
+	private static void natureBurstBloom(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u, float rad) {
+		float t = Math.min(1, st.entityAge / 34.0F);
+		float a = (1 - t) * 0.96F;
+		float rr = rad * (0.22F + 0.78F * t);
+		double spin = st.entityAge * 0.045;
+		for (int i = 0; i < 8; i++) {
+			double ang = i * (Math.PI / 4.0) + spin;
+			for (int k = 0; k < 3; k++) {
+				double q = rr * (0.30 + k * 0.28);
+				billboardOrb(vc, pose, r, u, Math.cos(ang) * q, 0.25 + k * 0.08, Math.sin(ang) * q, rr * 0.30F, i % 2 == 0 ? N_GREEN : N_LIGHT, 0.55F * a);
+				billboardDiamond(vc, pose, r, u, Math.cos(ang) * q, 0.25 + k * 0.08, Math.sin(ang) * q, rr * 0.20F, (i + k) % 3 == 0 ? N_GOLD : N_LIGHT, 0.82F * a);
+			}
+		}
+		billboardOrb(vc, pose, r, u, 0, 0.35, 0, rr * 0.44F, N_GOLD, 0.88F * a);
+		billboardOrb(vc, pose, r, u, 0, 0.35, 0, rr * 0.24F, N_WHITE, 0.98F * a);
+		for (int i = 0; i < 3; i++) billboardRing(vc, pose, r, u, 0, 0.35, 0, rr * (0.75F + i * 0.22F), 0.07F, i == 1 ? N_GOLD : N_LIGHT, 0.68F * a, 30);
+		groundRing(vc, pose, 0, -0.95, 0, rr * 1.0F, 0.075F, N_LIGHT, 0.62F * a, 30);
+		for (int i = 0; i < 12; i++) {
+			double ang = i * 1.8 + st.entityAge * 0.04;
+			double q = rr * (0.25 + 0.45 * (i % 3) / 2.0);
+			double y = 0.25 + 1.8 * ((st.entityAge * 0.035 + i * 0.13) % 1.0);
+			billboardDiamond(vc, pose, r, u, Math.cos(ang) * q, y, Math.sin(ang) * q, 0.14, i % 3 == 0 ? N_GOLD : N_LIGHT, 0.85F * a);
+			billboardOrb(vc, pose, r, u, Math.cos(ang) * q, y + 0.1, Math.sin(ang) * q, 0.10, N_WHITE, 0.65F * a);
+		}
+	}
+
+	/** 8 世界树贯枝：巨大树矛横贯，树皮/金芯/枝叶分层，尖端世界树矛头+金环；落点巨矛刺入与树冠。 */
+	private static void natureBeamTreeLance(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u) {
+		double len = nLen(st);
+		if (len < 0.05) return;
+		float a = nLife(st, 26) * 0.96F + 0.04F;
+		int segs = Math.max(20, (int) Math.min(52, len * 1.6));
+		for (int i = 0; i <= segs; i++) {
+			double t = i / (double) segs;
+			double env = 0.55 + 0.45 * Math.sin(Math.PI * t);
+			double taper = 1.0 - 0.35 * t;
+			billboardOrb(vc, pose, r, u, nX(st, t), nY(st, t), nZ(st, t), 0.36 * env * taper, N_BARK, 0.55F * a);
+			billboardOrb(vc, pose, r, u, nX(st, t) + u.x * 0.08, nY(st, t) + u.y * 0.08, nZ(st, t) + u.z * 0.08, 0.24 * env * taper, N_GREEN, 0.72F * a);
+			billboardDiamond(vc, pose, r, u, nX(st, t), nY(st, t), nZ(st, t), 0.13 * env, N_GOLD, 0.92F * a);
+			billboardDiamond(vc, pose, r, u, nX(st, t), nY(st, t), nZ(st, t), 0.065 * env, N_WHITE, 0.98F * a);
+			if (i % 4 == 0) {
+				double side = (i % 8 == 0 ? 1 : -1) * 0.42;
+				double px = nX(st, t) + r.x * side, py = nY(st, t) + r.y * side, pz = nZ(st, t) + r.z * side;
+				billboardDiamond(vc, pose, r, u, px, py, pz, 0.25 * env, N_LIGHT, 0.88F * a);
+				billboardDiamond(vc, pose, r, u, px, py, pz, 0.11 * env, N_GOLD, 0.86F * a);
+			}
+		}
+		for (int k = 0; k < 3; k++) {
+			double t = ((st.entityAge * 0.06 + k / 3.0) % 1.0);
+			billboardRing(vc, pose, r, u, nX(st, t), nY(st, t), nZ(st, t), 0.65 + 0.22 * Math.sin(st.entityAge * 0.3 + k), 0.085, N_GOLD, 0.72F * a, 30);
+		}
+		billboardDiamond(vc, pose, r, u, nX(st, 1), nY(st, 1), nZ(st, 1), 0.62, N_LIGHT, 0.85F * a);
+		billboardDiamond(vc, pose, r, u, nX(st, 1), nY(st, 1), nZ(st, 1), 0.32, N_WHITE, 0.98F * a);
+	}
+	private static void natureBurstTreeLance(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u, float rad) {
+		float t = Math.min(1, st.entityAge / 42.0F);
+		float a = (1 - t) * 0.96F;
+		float rr = rad * (0.22F + 0.78F * t);
+		for (int i = 0; i < 18; i++) {
+			double y = -0.4 + (rr * 1.8) * i / 18.0;
+			double taper = 1.0 - 0.55 * (i / 18.0);
+			billboardOrb(vc, pose, r, u, 0, y, 0, 0.38 * rr * 0.34 * taper, N_BARK, 0.68F * a);
+			billboardOrb(vc, pose, r, u, 0.08, y, 0, 0.24 * rr * 0.34 * taper, N_GREEN, 0.55F * a);
+			billboardDiamond(vc, pose, r, u, 0, y, 0, 0.13 * rr * 0.34 * taper, N_GOLD, 0.82F * a);
+		}
+		double topY = rr * 1.35;
+		for (int i = 0; i < 14; i++) {
+			double ang = i * (Math.PI * 2.0 / 14.0);
+			double cr = rr * 0.55 + 0.25 * Math.sin(st.entityAge * 0.2 + i);
+			billboardOrb(vc, pose, r, u, Math.cos(ang) * cr, topY + Math.sin(ang * 2.0) * rr * 0.25, Math.sin(ang) * cr, rr * 0.24F, i % 2 == 0 ? N_LIGHT : N_GREEN, 0.56F * a);
+			if (i % 3 == 0) billboardDiamond(vc, pose, r, u, Math.cos(ang) * cr, topY + 0.25, Math.sin(ang) * cr, rr * 0.14F, N_GOLD, 0.86F * a);
+		}
+		billboardRing(vc, pose, r, u, 0, topY * 0.55, 0, rr * 1.25F, 0.10F, N_GOLD, 0.72F * a, 36);
+		billboardDiamond(vc, pose, r, u, 0, 0.25, 0, rr * 0.30F, N_WHITE, 0.95F * a);
+		groundRing(vc, pose, 0, -0.95, 0, rr * 1.05F, 0.085F, N_GOLD, 0.7F * a, 32);
+	}
+
+	/** 9 古树崩击：巨大古树拳沿直线砸出，树干+顶部树冠；落点树桩巨拳砸地、裂纹与同心冲击环。 */
+	private static void natureBeamTreeSlam(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u) {
+		double len = nLen(st);
+		if (len < 0.05) return;
+		float a = nLife(st, 22) * 0.95F + 0.05F;
+		double tt = Math.max(0.15, Math.min(1.0, st.entityAge / 6.0 + 0.2));
+		int segs = 10;
+		for (int i = 0; i <= segs; i++) {
+			double t = tt * i / segs;
+			double env = 1.0 - 0.25 * (i / (double) segs);
+			billboardOrb(vc, pose, r, u, nX(st, t), nY(st, t), nZ(st, t), 0.52 * env, N_BARK, 0.72F * a);
+			billboardOrb(vc, pose, r, u, nX(st, t) + u.x * 0.12, nY(st, t) + u.y * 0.12, nZ(st, t) + u.z * 0.12, 0.34 * env, N_BARKL, 0.68F * a);
+			if (i % 3 == 0) billboardDiamond(vc, pose, r, u, nX(st, t), nY(st, t), nZ(st, t), 0.18, N_GREEN, 0.75F * a);
+		}
+		double tipX = nX(st, tt), tipY = nY(st, tt), tipZ = nZ(st, tt);
+		for (int i = 0; i < 7; i++) {
+			double ang = i * (Math.PI * 2.0 / 7.0) + 0.2;
+			billboardOrb(vc, pose, r, u, tipX + Math.cos(ang) * 0.42, tipY + Math.sin(ang) * 0.35, tipZ + Math.sin(ang) * 0.42, 0.40, i % 2 == 0 ? N_GREEN : N_LIGHT, 0.70F * a);
+		}
+		billboardOrb(vc, pose, r, u, tipX, tipY, tipZ, 0.60, N_BARKL, 0.86F * a);
+		billboardDiamond(vc, pose, r, u, tipX, tipY, tipZ, 0.24, N_GOLD, 0.88F * a);
+	}
+	private static void natureBurstTreeSlam(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u, float rad) {
+		float t = Math.min(1, st.entityAge / 34.0F);
+		float a = (1 - t) * 0.95F;
+		float rr = rad * (0.3F + 0.7F * t);
+		for (int i = 0; i < 6; i++) billboardOrb(vc, pose, r, u, 0, 0.15 + i * rr * 0.18F, 0, rr * (0.36F - i * 0.025F), N_BARK, 0.68F * a);
+		for (int i = 0; i < 9; i++) {
+			double ang = i * (Math.PI * 2.0 / 9.0);
+			billboardOrb(vc, pose, r, u, Math.cos(ang) * rr * 0.38F, rr * 0.95F, Math.sin(ang) * rr * 0.38F, rr * 0.32F, i % 2 == 0 ? N_GREEN : N_LIGHT, 0.62F * a);
+		}
+		for (int k = 0; k < 3; k++) {
+			double q = rr * (0.55F + k * 0.34F);
+			billboardRing(vc, pose, r, u, 0, 0.10, 0, q, 0.09F, k % 2 == 0 ? N_GOLD : N_LIGHT, 0.72F * a, 28);
+			groundRing(vc, pose, 0, -0.94 + k * 0.01, 0, q, 0.07F, N_BARKL, 0.62F * a, 26);
+		}
+		for (int i = 0; i < 14; i++) {
+			double ang = i * (Math.PI * 2.0 / 14.0) + 0.15;
+			double q = rr * (0.6 + 0.5 * (i % 3) / 2.0);
+			billboardDiamond(vc, pose, r, u, Math.cos(ang) * q, 0.12, Math.sin(ang) * q, 0.20F * (1 - t * 0.5F), N_BARKL, 0.75F * a);
+			billboardDiamond(vc, pose, r, u, Math.cos(ang) * q, 0.16, Math.sin(ang) * q, 0.10F * (1 - t * 0.5F), N_LIGHT, 0.82F * a);
+		}
+	}
+
+	/** 10 森罗万木：三道平行树冠洪流并进；落点环阵五棵巨树同时拔地而起+中央金绿爆星。 */
+	private static void natureBeamForest(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u) {
+		double len = nLen(st);
+		if (len < 0.05) return;
+		float a = nLife(st, 26) * 0.95F + 0.05F;
+		for (int k = -1; k <= 1; k++) {
+			double off = k * 0.55;
+			for (int i = 4; i <= 28; i++) {
+				double t = i / 28.0;
+				double px = nX(st, t) + r.x * off * Math.sin(Math.PI * t * 0.6 + 0.5);
+				double py = nY(st, t) + r.y * off * Math.sin(Math.PI * t * 0.6 + 0.5);
+				double pz = nZ(st, t) + r.z * off * Math.sin(Math.PI * t * 0.6 + 0.5);
+				billboardOrb(vc, pose, r, u, px, py, pz, 0.20, k == 0 ? N_BARK : N_GREEN, 0.72F * a);
+				billboardDiamond(vc, pose, r, u, px, py, pz, 0.14, k == 0 ? N_LIGHT : N_GOLD, 0.86F * a);
+				if (i % 5 == 0) {
+					for (int j = 0; j < 3; j++) {
+						double ang = j * 2.1 + k + st.entityAge * 0.06;
+						billboardOrb(vc, pose, r, u, px + r.x * Math.cos(ang) * 0.45, py + u.y * Math.sin(ang) * 0.35, pz + u.z * Math.cos(ang) * 0.45, 0.24, j % 2 == 0 ? N_GREEN : N_LIGHT, 0.70F * a);
+					}
+				}
+			}
+		}
+		billboardOrb(vc, pose, r, u, nX(st, 1), nY(st, 1), nZ(st, 1), 0.62, N_GOLD, 0.55F * a);
+	}
+	private static void natureBurstForest(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u, float rad) {
+		float t = Math.min(1, st.entityAge / 42.0F);
+		float a = (1 - t) * 0.96F;
+		float rr = rad * (0.25F + 0.75F * t);
+		for (int k = 0; k < 5; k++) {
+			double ang = k * (Math.PI * 2.0 / 5.0) + 0.3;
+			double ox = Math.cos(ang) * rr * 0.72, oz = Math.sin(ang) * rr * 0.72;
+			double treeH = rr * (0.75 + (k % 2) * 0.3);
+			for (int i = 0; i < 8; i++) {
+				double y = 0.1 + treeH * i / 8.0;
+				billboardOrb(vc, pose, r, u, ox, y, oz, 0.16 * rr * 0.32F, N_BARK, 0.62F * a);
+				billboardDiamond(vc, pose, r, u, ox, y, oz, 0.09 * rr * 0.32F, k % 2 == 0 ? N_LIGHT : N_GREEN, 0.5F * a);
+			}
+			for (int j = 0; j < 5; j++) {
+				double a2 = j * 1.25 + k;
+				billboardOrb(vc, pose, r, u, ox + Math.cos(a2) * rr * 0.26F, treeH + 0.2 + Math.sin(a2) * rr * 0.12F, oz + Math.sin(a2) * rr * 0.26F, rr * 0.22F, j % 2 == 0 ? N_GREEN : N_LIGHT, 0.62F * a);
+			}
+			billboardDiamond(vc, pose, r, u, ox, treeH + 0.45, oz, 0.16, N_GOLD, 0.78F * a);
+		}
+		for (int i = 0; i < 16; i++) {
+			double ang = i * (Math.PI * 2.0 / 16.0) + st.entityAge * 0.04;
+			double q = rr * (0.35 + 0.55 * (i % 3) / 2.0);
+			billboardDiamond(vc, pose, r, u, Math.cos(ang) * q, rr * 0.45, Math.sin(ang) * q, 0.18F * (1 - t * 0.4F), i % 2 == 0 ? N_GOLD : N_LIGHT, 0.85F * a);
+		}
+		billboardOrb(vc, pose, r, u, 0, rr * 0.5F, 0, rr * 0.36F, N_GOLD, 0.62F * a);
+		billboardOrb(vc, pose, r, u, 0, rr * 0.5F, 0, rr * 0.18F, N_WHITE, 0.95F * a);
+		groundRing(vc, pose, 0, -0.95, 0, rr * 1.15F, 0.09F, N_GREEN, 0.68F * a, 36);
+	}
+
+	/** 11 世界树根爆：四股棕色根须麻花缠绕+金环；落点巨树基座、十六道根须放射突刺、金色生命核。 */
+	private static void natureBeamWorldroot(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u) {
+		double len = nLen(st);
+		if (len < 0.05) return;
+		float a = nLife(st, 26) * 0.95F + 0.05F;
+		for (int i = 4; i <= 32; i++) {
+			double t = i / 32.0;
+			double twist = t * 11.0 + st.entityAge * 0.08;
+			for (int k = 0; k < 4; k++) {
+				double ang = twist + k * (Math.PI / 2.0);
+				double ox = (r.x * Math.cos(ang) + u.x * Math.sin(ang)) * 0.28;
+				double oy = (r.y * Math.cos(ang) + u.y * Math.sin(ang)) * 0.28;
+				double oz = (r.z * Math.cos(ang) + u.z * Math.sin(ang)) * 0.28;
+				billboardOrb(vc, pose, r, u, nX(st, t) + ox, nY(st, t) + oy, nZ(st, t) + oz, 0.15, k % 2 == 0 ? N_BARK : N_BARKL, 0.72F * a);
+				if (k == 0) billboardDiamond(vc, pose, r, u, nX(st, t) + ox, nY(st, t) + oy, nZ(st, t) + oz, 0.13, N_GREEN, 0.8F * a);
+			}
+			if (i % 6 == 0) billboardDiamond(vc, pose, r, u, nX(st, t), nY(st, t), nZ(st, t), 0.12, N_GOLD, 0.86F * a);
+		}
+		billboardOrb(vc, pose, r, u, nX(st, 1), nY(st, 1), nZ(st, 1), 0.58, N_GOLD, 0.72F * a);
+		billboardDiamond(vc, pose, r, u, nX(st, 1), nY(st, 1), nZ(st, 1), 0.24, N_WHITE, 0.95F * a);
+	}
+	private static void natureBurstWorldroot(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState st, Vector3f r, Vector3f u, float rad) {
+		float t = Math.min(1, st.entityAge / 42.0F);
+		float a = (1 - t) * 0.95F;
+		float rr = rad * (0.25F + 0.75F * t);
+		for (int i = 0; i < 10; i++) {
+			double y = 0.1 + rr * 1.1 * i / 10.0;
+			billboardOrb(vc, pose, r, u, 0, y, 0, rr * (0.34F - i * 0.018F), N_BARK, 0.62F * a);
+			billboardDiamond(vc, pose, r, u, 0, y, 0, rr * (0.13F - i * 0.006F), N_LIGHT, 0.5F * a);
+		}
+		for (int i = 0; i < 12; i++) {
+			double ang = i * (Math.PI * 2.0 / 12.0);
+			billboardOrb(vc, pose, r, u, Math.cos(ang) * rr * 0.42F, rr * 1.05F, Math.sin(ang) * rr * 0.42F, rr * 0.26F, i % 2 == 0 ? N_GREEN : N_LIGHT, 0.58F * a);
+		}
+		for (int i = 0; i < 16; i++) {
+			double ang = i * (Math.PI * 2.0 / 16.0) + 0.18;
+			for (int k = 0; k < 4; k++) {
+				double q = rr * (0.22 + k * 0.22);
+				double y = 0.05 + k * 0.18;
+				billboardDiamond(vc, pose, r, u, Math.cos(ang) * q, y, Math.sin(ang) * q, (0.26F - k * 0.04F) * (1.0F + rr * 0.02F), k % 2 == 0 ? N_BARKL : N_GREEN, 0.78F * a);
+				if (k == 3) billboardDiamond(vc, pose, r, u, Math.cos(ang) * q, y, Math.sin(ang) * q, 0.10, N_LIGHT, 0.88F * a);
+			}
+		}
+		billboardOrb(vc, pose, r, u, 0, 0.22, 0, rr * 0.34F, N_GOLD, 0.85F * a);
+		billboardOrb(vc, pose, r, u, 0, 0.22, 0, rr * 0.16F, N_WHITE, 0.98F * a);
+		billboardRing(vc, pose, r, u, 0, 0.22, 0, rr * 1.15F, 0.08F, N_GOLD, 0.72F * a, 36);
+		groundRing(vc, pose, 0, -0.95, 0, rr * 1.18F, 0.10F, N_BARKL, 0.66F * a, 34);
+	}
+
+	/** 史诗·自然领域大法阵：60格吟唱法阵缓慢旋转/80t淡出；100格天空法阵+垂直光柱+地面边界。 */
+	private static void renderNatureDomain(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState state,
+			Vector3f right, Vector3f up) {
+		int style = state.vfxStyle;
+		float age = state.entityAge;
+		float fade = (style == 2 || style == 3) ? Math.max(0.0F, 1.0F - age / 80.0F) : 1.0F;
+		if (fade <= 0.001F) {
+			return;
+		}
+		boolean chant = style == 0 || style == 2;
+		float[] green = {0.28F, 0.82F, 0.38F};
+		float[] light = {0.72F, 1.0F, 0.62F};
+		float[] gold = {1.0F, 0.84F, 0.36F};
+		float[] teal = {0.35F, 0.90F, 0.72F};
+		float pulse = 0.78F + 0.22F * (float) Math.sin(age * 0.08F + state.seedId * 0.13);
+		float alpha = (chant ? 0.88F : 1.0F) * fade * pulse;
+		double rot = age * 0.012 + state.seedId * 0.07;
+		if (chant) {
+			drawNatureMagicCircle(vc, pose, 0.0, 0.08, 0.0, 60.0, rot, alpha, green, light, gold, teal, 128);
+		} else {
+			// 天空100格主法阵（位于地面上方32格）
+			drawNatureMagicCircle(vc, pose, 0.0, 32.0, 0.0, 100.0, rot * 1.35, alpha * 0.96F,
+					green, light, gold, teal, 160);
+			// 地面领域边界与投影
+			drawNatureMagicCircle(vc, pose, 0.0, 0.08, 0.0, 100.0, -rot * 0.75, alpha * 0.55F,
+					green, gold, light, teal, 144);
+			// 八根从天而降的通天光柱，连接天空法阵与地面边界
+			for (int i = 0; i < 8; i++) {
+				double ang = i * (Math.PI / 4.0) + rot;
+				double x = Math.cos(ang) * 100.0;
+				double z = Math.sin(ang) * 100.0;
+				beam(vc, pose, right, x, 0.0, z, 32.0, 0.55, light, alpha * 0.32F, alpha * 0.72F);
+				beam(vc, pose, right, x, 0.0, z, 32.0, 0.22, gold, alpha * 0.28F, alpha * 0.62F);
+				billboardDiamond(vc, pose, right, up, Math.cos(ang) * 52.0, 16.0, Math.sin(ang) * 52.0,
+						1.4, light, alpha * 0.42F);
+			}
+			// 中央缓慢旋转的金绿符文柱
+			for (int i = 0; i < 6; i++) {
+				double ang = i * (Math.PI / 3.0) + rot * 2.0;
+				double x = Math.cos(ang) * 32.0;
+				double z = Math.sin(ang) * 32.0;
+				beam(vc, pose, right, x, 0.0, z, 32.0, 0.30, teal, alpha * 0.24F, alpha * 0.54F);
+			}
+		}
+	}
+
+	private static void drawNatureMagicCircle(VertexConsumer vc, PoseStack.Pose pose, double cx, double cy, double cz,
+			double radius, double rot, float alpha, float[] green, float[] light, float[] gold, float[] teal, int segments) {
+		// 外环与多层同心环
+		groundRing(vc, pose, cx, cy, cz, radius, 1.6, green, alpha * 0.78F, segments);
+		groundRing(vc, pose, cx, cy + 0.02, cz, radius * 0.975, 0.55, light, alpha * 0.92F, segments);
+		groundRing(vc, pose, cx, cy + 0.03, cz, radius * 0.90, 0.35, gold, alpha * 0.70F, segments);
+		groundRing(vc, pose, cx, cy + 0.04, cz, radius * 0.70, 0.9, green, alpha * 0.72F, segments);
+		groundRing(vc, pose, cx, cy + 0.05, cz, radius * 0.43, 0.55, teal, alpha * 0.76F, segments);
+		groundRing(vc, pose, cx, cy + 0.06, cz, radius * 0.14, 1.4, light, alpha * 0.92F, 48);
+		// 缓慢旋转的十二芒/八芒星辐射线
+		int spokes = 12;
+		for (int i = 0; i < spokes; i++) {
+			double ang = rot + i * (Math.PI * 2.0 / spokes);
+			double r0 = radius * (i % 2 == 0 ? 0.14 : 0.28);
+			double r1 = radius * (i % 2 == 0 ? 0.975 : 0.70);
+			domainSpoke(vc, pose, cx, cy + 0.07, cz, ang, r0, r1,
+					radius * (i % 2 == 0 ? 0.011 : 0.006), i % 2 == 0 ? light : green, alpha * 0.65F);
+			domainSpoke(vc, pose, cx, cy + 0.08, cz, ang + 0.06, r0 + radius * 0.04, r1 - radius * 0.03,
+					radius * 0.004, gold, alpha * 0.42F);
+		}
+		// 反向旋转的符文节点与叶片弧
+		int nodes = 16;
+		for (int i = 0; i < nodes; i++) {
+			double ang = -rot * 1.4 + i * (Math.PI * 2.0 / nodes);
+			double rr = radius * 0.86;
+			double x = cx + Math.cos(ang) * rr;
+			double z = cz + Math.sin(ang) * rr;
+			// 地面小菱形节点（贴地四边形）
+			domainNode(vc, pose, x, cy + 0.09, z, radius * 0.034, light, alpha * 0.95F);
+			domainNode(vc, pose, x, cy + 0.10, z, radius * 0.017, gold, alpha * 0.9F);
+			// 每个节点间的叶片弧
+			double a0 = ang + 0.10;
+			double a1 = ang + (Math.PI * 2.0 / nodes) - 0.10;
+			groundArc(vc, pose, cx, cy + 0.085, cz, radius * 0.80, radius * 0.045,
+					a0, a1, i % 2 == 0 ? green : teal, alpha * 0.58F, 10);
+			groundArc(vc, pose, cx, cy + 0.09, cz, radius * 0.62, radius * 0.03,
+					-a0 * 0.8, -a1 * 0.8, gold, alpha * 0.40F, 8);
+		}
+		// 内环旋转星光点
+		for (int i = 0; i < 24; i++) {
+			double ang = rot * 2.2 + i * (Math.PI * 2.0 / 24.0);
+			double rr = radius * (0.48 + 0.07 * (i % 3) / 2.0);
+			domainNode(vc, pose, cx + Math.cos(ang) * rr, cy + 0.11, cz + Math.sin(ang) * rr,
+					radius * 0.016, i % 3 == 0 ? gold : light, alpha * 0.78F);
+		}
+		// 中央生命树纹（八瓣叶形）
+		for (int i = 0; i < 8; i++) {
+			double ang = rot + i * (Math.PI / 4.0);
+			domainSpoke(vc, pose, cx, cy + 0.12, cz, ang, radius * 0.05, radius * 0.26,
+					radius * 0.035, i % 2 == 0 ? green : light, alpha * 0.6F);
+		}
+		// 外缘断续符文刻度环（正反双向缓慢转动）
+		for (int i = 0; i < 36; i++) {
+			double a0 = rot * 0.8 + i * (Math.PI * 2.0 / 36.0);
+			double a1 = a0 + (Math.PI * 2.0 / 36.0) * 0.58;
+			groundArc(vc, pose, cx, cy + 0.13, cz, radius * 0.945, radius * 0.018,
+					a0, a1, i % 3 == 0 ? gold : light, alpha * 0.78F, 4);
+			double b0 = -rot * 0.55 + i * (Math.PI * 2.0 / 36.0);
+			double b1 = b0 + (Math.PI * 2.0 / 36.0) * 0.42;
+			groundArc(vc, pose, cx, cy + 0.14, cz, radius * 0.992, radius * 0.012,
+					b0, b1, i % 2 == 0 ? teal : gold, alpha * 0.62F, 4);
+		}
+		// 中环交错星芒弧
+		for (int i = 0; i < 12; i++) {
+			double a0 = rot * 1.7 + i * (Math.PI * 2.0 / 12.0);
+			double a1 = a0 + 0.33;
+			double rr2 = (i % 2 == 0 ? 0.56 : 0.49) * radius;
+			groundArc(vc, pose, cx, cy + 0.13, cz, rr2, radius * 0.028,
+					a0, a1, i % 2 == 0 ? gold : light, alpha * 0.72F, 6);
+		}
+		// 奇异的旋转符文/字符：16个反方向旋转的独立符文字形
+		drawNatureRunes(vc, pose, cx, cy + 0.16, cz, radius, rot, alpha, light, gold, teal);
+	}
+
+	private static void domainLine(VertexConsumer vc, PoseStack.Pose pose, double x0, double z0, double x1, double z1,
+			double y, double halfW, float[] color, float alpha) {
+		double dx = x1 - x0, dz = z1 - z0;
+		double len = Math.sqrt(dx * dx + dz * dz);
+		if (len < 1.0E-4) {
+			return;
+		}
+		double px = -dz / len * halfW, pz = dx / len * halfW;
+		double[] p = {x0 + px, y, z0 + pz, x0 - px, y, z0 - pz,
+				x1 - px, y, z1 - pz, x1 + px, y, z1 + pz};
+		quad(vc, pose, p, color, alpha);
+	}
+
+	/** 地面旋转的奇异符文：菱形眼、月牙、三叉、十字星、折钩、双环六种字形交替。 */
+	private static void drawNatureRunes(VertexConsumer vc, PoseStack.Pose pose, double cx, double cy, double cz,
+			double radius, double rot, float alpha, float[] light, float[] gold, float[] teal) {
+		int count = 16;
+		double rr = radius * 0.86;
+		double s = radius * 0.032;
+		for (int i = 0; i < count; i++) {
+			double ang = -rot * 1.65 + i * (Math.PI * 2.0 / count);
+			double tx = cx + Math.cos(ang) * rr;
+			double tz = cz + Math.sin(ang) * rr;
+			// 局部坐标基：u为切向，v为径向，字形随节点角度旋转
+			double ux = -Math.sin(ang), uz = Math.cos(ang);
+			double vx = Math.cos(ang), vz = Math.sin(ang);
+			float[] col = i % 3 == 0 ? gold : (i % 3 == 1 ? light : teal);
+			float a = alpha * (0.72F + 0.20F * (float) Math.sin(rot * 9.0 + i * 1.7));
+			double w = s * 0.22;
+			switch (i % 6) {
+				case 0 -> { // 菱形眼
+					domainLine(vc, pose, tx + vx * s, tz + vz * s, tx + ux * s * 0.72, tz + uz * s * 0.72, cy, w, col, a);
+					domainLine(vc, pose, tx + ux * s * 0.72, tz + uz * s * 0.72, tx - vx * s, tz - vz * s, cy, w, col, a);
+					domainLine(vc, pose, tx - vx * s, tz - vz * s, tx - ux * s * 0.72, tz - uz * s * 0.72, cy, w, col, a);
+					domainLine(vc, pose, tx - ux * s * 0.72, tz - uz * s * 0.72, tx + vx * s, tz + vz * s, cy, w, col, a);
+					domainNode(vc, pose, tx, cy + 0.005, tz, s * 0.25, gold, a);
+				}
+				case 1 -> { // 月牙双弧
+					for (int k = 0; k < 6; k++) {
+						double a0 = Math.PI * 0.25 + k * 0.42;
+						double a1 = a0 + 0.34;
+						double x0 = tx + (vx * Math.cos(a0) + ux * Math.sin(a0)) * s;
+						double z0 = tz + (vz * Math.cos(a0) + uz * Math.sin(a0)) * s;
+						double x1 = tx + (vx * Math.cos(a1) + ux * Math.sin(a1)) * s;
+						double z1 = tz + (vz * Math.cos(a1) + uz * Math.sin(a1)) * s;
+						domainLine(vc, pose, x0, z0, x1, z1, cy, w, col, a);
+					}
+					domainNode(vc, pose, tx + ux * s * 0.38, cy + 0.005, tz + uz * s * 0.38, s * 0.18, light, a);
+				}
+				case 2 -> { // 三叉符文
+					domainLine(vc, pose, tx - vx * s, tz - vz * s, tx + vx * s, tz + vz * s, cy, w, col, a);
+					for (int k = -1; k <= 1; k++) {
+						double off = k * s * 0.58;
+						domainLine(vc, pose, tx + vx * s + ux * off, tz + vz * s + uz * off,
+								tx + vx * s * 0.35 + ux * off, tz + vz * s * 0.35 + uz * off, cy, w, col, a);
+					}
+				}
+				case 3 -> { // 十字星与斜杠
+					domainLine(vc, pose, tx - ux * s, tz - uz * s, tx + ux * s, tz + uz * s, cy, w, col, a);
+					domainLine(vc, pose, tx - vx * s * 0.75, tz - vz * s * 0.75, tx + vx * s * 0.75, tz + vz * s * 0.75, cy, w, col, a);
+					domainLine(vc, pose, tx - ux * s * 0.45 - vx * s, tz - uz * s * 0.45 - vz * s,
+							tx + ux * s * 0.15 + vx * s * 0.25, tz + uz * s * 0.15 + vz * s * 0.25, cy, w, light, a * 0.8F);
+				}
+				case 4 -> { // 双折钩（Z形）
+					domainLine(vc, pose, tx - vx * s, tz - vz * s, tx + ux * s * 0.7, tz + uz * s * 0.7, cy, w, col, a);
+					domainLine(vc, pose, tx + ux * s * 0.7, tz + uz * s * 0.7, tx + vx * s, tz + vz * s, cy, w, col, a);
+					domainLine(vc, pose, tx + vx * s, tz + vz * s, tx - ux * s * 0.7, tz - uz * s * 0.7, cy, w, col, a);
+					domainNode(vc, pose, tx - ux * s * 0.55, cy + 0.005, tz - uz * s * 0.55, s * 0.15, gold, a);
+				}
+				default -> { // 双环六角符
+					domainNode(vc, pose, tx, cy + 0.005, tz, s * 0.52, col, a * 0.65F);
+					domainNode(vc, pose, tx, cy + 0.008, tz, s * 0.28, light, a);
+					domainSpoke(vc, pose, tx, cy + 0.01, tz, ang, s * 0.45, s * 0.85, w * 1.2, gold, a * 0.85F);
+				}
+			}
+			// 悬浮的微型金色符片（越过地面看像在空中转动）
+			double h = 0.55 + 0.35 * Math.sin(rot * 6.0 + i * 1.3);
+			domainNode(vc, pose, tx, cy + h, tz, s * 0.11, i % 2 == 0 ? gold : teal, alpha * 0.72F);
+		}
+	}
+
+	private static void domainSpoke(VertexConsumer vc, PoseStack.Pose pose, double cx, double cy, double cz,
+			double angle, double r0, double r1, double halfW, float[] color, float alpha) {
+		double dirX = Math.cos(angle), dirZ = Math.sin(angle);
+		double perpX = -dirZ * halfW, perpZ = dirX * halfW;
+		double x0 = cx + dirX * r0, z0 = cz + dirZ * r0;
+		double x1 = cx + dirX * r1, z1 = cz + dirZ * r1;
+		double[] p = {x0 + perpX, cy, z0 + perpZ, x0 - perpX, cy, z0 - perpZ,
+				x1 - perpX, cy, z1 - perpZ, x1 + perpX, cy, z1 + perpZ};
+		quad(vc, pose, p, color, alpha);
+	}
+
+	private static void domainNode(VertexConsumer vc, PoseStack.Pose pose, double x, double y, double z,
+			double half, float[] color, float alpha) {
+		double[] p = {x, y, z - half, x + half, y, z, x, y, z + half, x - half, y, z};
+		quad(vc, pose, p, color, alpha);
+	}
+
+	/** 公会边界：仿原版世界边界力场(forcefield)——半透明蓝色竖直光幕+缓慢滚动能量条+细亮边缘，无额外符文/网格。 */
 	private static void renderGuildShield(VertexConsumer vc, PoseStack.Pose pose, SpellVfxRenderState state,
 			Vector3f right, Vector3f up) {
 		int half = state.vfxStyle;
@@ -209,83 +1034,71 @@ public final class SpellVfxRenderer extends EntityRenderer<SpellVfxEntity, Spell
 			return;
 		}
 		double h = half;
-		double height = 18.0;
+		double height = 48.0;
 		double age = state.entityAge / 20.0;
-		float pulse = 0.72F + 0.28F * (float) Math.sin(age * 2.4 + state.seedId * 0.3);
-		float[] cyan = {0.30F, 0.86F, 1.0F};
-		float[] ice = {0.72F, 0.96F, 1.0F};
-		float[] gold = {1.0F, 0.84F, 0.36F};
-		float[] purple = {0.62F, 0.42F, 1.0F};
-		// 四面半透明能量幕墙（竖直渐变分带）
-		double[] bandY = {0.0, 3.0, 6.0, 9.0, 12.0, 15.0, height};
-		float[] bandA = {0.08F, 0.065F, 0.05F, 0.045F, 0.05F, 0.075F};
+		float pulse = 0.86F + 0.14F * (float) Math.sin(age * 1.6 + state.seedId * 0.21);
+		float[] forceBlue = {0.28F, 0.56F, 1.0F};
+		float[] forceCyan = {0.42F, 0.78F, 1.0F};
+		float[] forceWhite = {0.78F, 0.92F, 1.0F};
+		// 1) 半透明力场幕墙（垂直渐变分带，类似原版世界边界的蓝色半透明面）
+		double[] bands = {0.0, 4.0, 10.0, 20.0, 32.0, 42.0, height};
+		float[] bandAlpha = {0.085F, 0.070F, 0.058F, 0.052F, 0.046F, 0.032F};
 		for (int side = 0; side < 4; side++) {
 			boolean alongX = side < 2;
 			double fixed = (side == 0 || side == 2) ? -h : h;
-			for (int b = 0; b < bandY.length - 1; b++) {
-				float a = bandA[b] * pulse;
+			for (int b = 0; b < bands.length - 1; b++) {
+				float ba = bandAlpha[b] * pulse;
+				float tint = 0.02F * (float) Math.sin(age * 0.55 + b * 0.7 + side);
 				if (alongX) {
-					wallQuad(vc, pose, -h, bandY[b], fixed, -h, bandY[b + 1], fixed, 0.008, cyan, a);
-					wallQuad(vc, pose, -h, bandY[b], fixed + (fixed > 0 ? -0.04 : 0.04), h, bandY[b + 1], fixed + (fixed > 0 ? -0.04 : 0.04), 0.006, purple, a * 0.8F);
+					wallQuad(vc, pose, -h, bands[b], fixed, -h, bands[b + 1], fixed, 0.012, forceBlue, ba + tint);
 				} else {
-					wallQuadZ(vc, pose, fixed, bandY[b], -h, fixed, bandY[b + 1], h, 0.008, cyan, a);
-					wallQuadZ(vc, pose, fixed + (fixed > 0 ? -0.04 : 0.04), bandY[b], -h, fixed + (fixed > 0 ? -0.04 : 0.04), bandY[b + 1], h, 0.006, purple, a * 0.8F);
+					wallQuadZ(vc, pose, fixed, bands[b], -h, fixed, bands[b + 1], h, 0.012, forceBlue, ba + tint);
 				}
 			}
 		}
-		// 发光网格：竖向能量柱（每 2 格）+ 横向能量环（每 3 格）
-		double step = 2.0;
+		// 2) 原版力场感的竖向细条纹：每2格一条，缓慢流动明暗，极低透明度
 		for (int side = 0; side < 4; side++) {
 			boolean alongX = side < 2;
 			double fixed = (side == 0 || side == 2) ? -h : h;
-			for (double t = -h; t <= h + 0.001; t += step) {
+			for (double t = -h + 1.0; t < h + 0.001; t += 2.0) {
+				float shimmer = 0.045F + 0.018F * (float) Math.sin(t * 0.35 - age * 1.8 + state.seedId * 0.13);
 				if (alongX) {
-					wallQuad(vc, pose, t, 0.0, fixed, t, height, fixed, 0.060, cyan, 0.55F * pulse);
-					wallQuad(vc, pose, t, 0.0, fixed, t, height, fixed, 0.020, ice, 0.62F * pulse);
+					wallQuad(vc, pose, t - 0.32, 0.0, fixed, t - 0.32, height, fixed, 0.006, forceCyan, shimmer);
+					wallQuad(vc, pose, t + 0.32, 0.0, fixed, t + 0.32, height, fixed, 0.006, forceCyan, shimmer);
 				} else {
-					wallQuadZ(vc, pose, fixed, 0.0, t, fixed, height, t, 0.060, cyan, 0.55F * pulse);
-					wallQuadZ(vc, pose, fixed, 0.0, t, fixed, height, t, 0.020, ice, 0.62F * pulse);
+					wallQuadZ(vc, pose, fixed, 0.0, t - 0.32, fixed, height, t - 0.32, 0.006, forceCyan, shimmer);
+					wallQuadZ(vc, pose, fixed, 0.0, t + 0.32, fixed, height, t + 0.32, 0.006, forceCyan, shimmer);
 				}
 			}
-			for (double y = 0.0; y <= height + 0.001; y += 3.0) {
-				if (y == 0.0) {
-					if (alongX) wallQuad(vc, pose, -h, 0.08, fixed, -h, 0.08, fixed, 0.13, ice, 0.68F * pulse);
-					else wallQuadZ(vc, pose, fixed, 0.08, -h, fixed, 0.08, h, 0.13, ice, 0.68F * pulse);
-					continue;
+		}
+		// 3) 斜向滚动的能量脉冲带（原版力场贴图缓慢滚动的等效效果）
+		for (int side = 0; side < 4; side++) {
+			boolean alongX = side < 2;
+			double fixed = (side == 0 || side == 2) ? -h : h;
+			for (int k = 0; k < 5; k++) {
+				double y = ((age * 1.4 + k * (height / 5.0)) % height);
+				if (y < 0.4 || y > height - 0.4) continue;
+				float a = 0.10F + 0.05F * (float) Math.sin(k * 1.7 + age * 0.8);
+				if (alongX) {
+					wallQuad(vc, pose, -h, y - 0.32, fixed, -h, y + 0.32, fixed, 0.010, forceCyan, a);
+					wallQuad(vc, pose, -h, y - 0.10, fixed, -h, y + 0.10, fixed, 0.008, forceWhite, a * 0.7F);
+				} else {
+					wallQuadZ(vc, pose, fixed, y - 0.32, -h, fixed, y + 0.32, h, 0.010, forceCyan, a);
+					wallQuadZ(vc, pose, fixed, y - 0.10, -h, fixed, y + 0.10, h, 0.008, forceWhite, a * 0.7F);
 				}
-				boolean top = Math.abs(y - height) < 0.01;
-				float[] c = top ? gold : cyan;
-				float a = top ? 0.72F : 0.40F * pulse;
-				double thick = top ? 0.095 : 0.040;
-				if (alongX) wallQuad(vc, pose, -h, y, fixed, h, y, fixed, thick, c, a);
-				else wallQuadZ(vc, pose, fixed, y, -h, fixed, y, h, thick, c, a);
 			}
 		}
-		// 四角金色光柱 + 青色外辉光
-		double[][] corners = {{-h, -h}, {-h, h}, {h, -h}, {h, h}};
-		for (double[] corner : corners) {
-			wallQuad(vc, pose, corner[0], 0.0, corner[1], corner[0], height, corner[1], 0.34, cyan, 0.13F * pulse);
-			wallQuadZ(vc, pose, corner[0], 0.0, corner[1], corner[0], height, corner[1], 0.34, cyan, 0.13F * pulse);
-			wallQuad(vc, pose, corner[0], 0.0, corner[1], corner[0], height, corner[1], 0.135, gold, 0.70F * pulse);
-			wallQuadZ(vc, pose, corner[0], 0.0, corner[1], corner[0], height, corner[1], 0.135, gold, 0.70F * pulse);
-		}
-		// 顶部悬浮菱形符文（每 4 格一颗，金/青交替浮动）
-		int runes = Math.max(4, half / 2);
-		for (int i = 0; i <= runes; i++) {
-			double t = -h + (2.0 * h) * i / runes;
-			double bob = Math.sin(age * 2.2 + i * 1.1) * 0.35;
-			double y = height + 0.8 + bob;
-			float a = 0.62F * (0.65F + 0.35F * pulse);
-			for (double[] edge : new double[][] {{t, -h}, {t, h}, {-h, t}, {h, t}}) {
-				billboardDiamond(vc, pose, right, up, edge[0], y, edge[1], 0.14, i % 2 == 0 ? gold : cyan, a);
-				billboardDiamond(vc, pose, right, up, edge[0], y, edge[1], 0.07, ice, a);
-			}
-		}
-		// 地面四边冰蓝亮线
-		wallQuad(vc, pose, -h, 0.10, -h, h, 0.10, -h, 0.10, ice, 0.62F * pulse);
-		wallQuad(vc, pose, -h, 0.10, h, h, 0.10, h, 0.10, ice, 0.62F * pulse);
-		wallQuadZ(vc, pose, -h, 0.10, -h, -h, 0.10, h, 0.10, ice, 0.62F * pulse);
-		wallQuadZ(vc, pose, h, 0.10, -h, h, 0.10, h, 0.10, ice, 0.62F * pulse);
+		// 4) 底部与顶部的细亮边缘线（只保留原版边界式轮廓，不画网格/角落符文）
+		float edgeA = 0.36F * pulse;
+		wallQuad(vc, pose, -h, 0.10, -h, h, 0.10, -h, 0.055, forceCyan, edgeA);
+		wallQuad(vc, pose, -h, 0.10, h, h, 0.10, h, 0.055, forceCyan, edgeA);
+		wallQuadZ(vc, pose, -h, 0.10, -h, -h, 0.10, h, 0.055, forceCyan, edgeA);
+		wallQuadZ(vc, pose, h, 0.10, -h, h, 0.10, h, 0.055, forceCyan, edgeA);
+		float topA = 0.16F * pulse;
+		wallQuad(vc, pose, -h, height, -h, h, height, -h, 0.05, forceWhite, topA);
+		wallQuad(vc, pose, -h, height, h, h, height, h, 0.05, forceWhite, topA);
+		wallQuadZ(vc, pose, -h, height, -h, -h, height, h, 0.05, forceWhite, topA);
+		wallQuadZ(vc, pose, h, height, -h, h, height, h, 0.05, forceWhite, topA);
 	}
 
 	/** 圣光炮粗激光：相机朝向多层平滑能量束（7 层径向衰减光带）+ 流动脉冲 + 金/青螺旋电弧 + 流动能量环 + 飞散光粒 + 炮口法阵与末端冲击光球。 */

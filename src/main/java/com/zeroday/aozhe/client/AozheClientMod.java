@@ -75,6 +75,9 @@ public final class AozheClientMod implements ClientModInitializer {
 		EntityRendererRegistry.register(SpellVfxEntities.HOLY_BEAM_VFX, SpellVfxRenderer::new);
 		EntityRendererRegistry.register(SpellVfxEntities.HOLY_BLESSING_VFX, SpellVfxRenderer::new);
 		EntityRendererRegistry.register(SpellVfxEntities.NATURE_ORB_VFX, SpellVfxRenderer::new);
+				EntityRendererRegistry.register(SpellVfxEntities.ARCANE_ORB_VFX, SpellVfxRenderer::new);
+				EntityRendererRegistry.register(SpellVfxEntities.NATURE_ATTACK_VFX, SpellVfxRenderer::new);
+				EntityRendererRegistry.register(SpellVfxEntities.NATURE_DOMAIN_VFX, SpellVfxRenderer::new);
 		EntityRendererRegistry.register(com.zeroday.aozhe.entity.AozheBannerEntities.TAUNT_BANNER, AozheBannerRenderer::new);
 		EntityRendererRegistry.register(com.zeroday.aozhe.entity.AozheIceDemonEntities.ICE_DEMON,
 				IceDemonRenderer::new);
@@ -99,6 +102,7 @@ public final class AozheClientMod implements ClientModInitializer {
 		MenuScreens.register(AozheMenus.ALTAR, AltarScreen::new);
 		MenuScreens.register(AozheMenus.WAND_REPAIRER, WandRepairerScreen::new);
 		MenuScreens.register(AozheMenus.MELEE_UPGRADE_TABLE, MeleeUpgradeScreen::new);
+		MenuScreens.register(AozheMenus.MANA_CONDENSER, ManaCondenserScreen::new);
 		// 生存背包 + 创造模式物品栏的“创造背包”页（isInventoryOpen）：显示真实可点击的“属性加点”入口。
 		// 生存/创造背包页入口均放在面板右侧外沿（不再压住头盔槽或首格）；空间不足时退到左侧外沿。
 		// 创造模式“拿方块”物品列表页不显示、也不拦截点击。

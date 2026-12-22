@@ -46,7 +46,8 @@ public final class ChantVfxController {
 				double baseTicks = kind == 1 ? 46.0 : 30.0;
 				double speed = 1.0 + Math.max(0.0, Math.min(200.0, wand.special(WandSpecialAttr.CAST_SPEED))) / 100.0;
 				speed *= 1.20;
-				long required = Math.max(1L, (long) Math.ceil(baseTicks / speed));
+				double qualityFactor = 1.0 - Math.max(0.0, Math.min(0.90, wand.qualityEnum().chantTimeReduction()));
+				long required = Math.max(1L, (long) Math.ceil(baseTicks * qualityFactor / speed));
 				int used = 72000 - player.getUseItemRemainingTicks();
 				progress = (float) Math.max(0.0, Math.min(1.0, used / (double) required));
 			}

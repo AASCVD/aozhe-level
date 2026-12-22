@@ -57,6 +57,20 @@ public enum WandQuality {
 		return MANA_COST_PRESENCE[ordinal()];
 	}
 
+	/** 法杖品质固有吟唱时间缩减：普通0%、优秀10%、精良20%、稀有30%、史诗40%、传说50%、神话60%、传奇70%。 */
+	public double chantTimeReduction() {
+		return switch (this) {
+			case COMMON -> 0.0;
+			case UNCOMMON -> 0.10;
+			case FINE -> 0.20;
+			case RARE -> 0.30;
+			case EPIC -> 0.40;
+			case LEGENDARY -> 0.50;
+			case MYTHIC -> 0.60;
+			case TRANSCENDENT -> 0.70;
+		};
+	}
+
 	public double[][] spellPowerEnhancements() {
 		return switch (this) {
 			case LEGENDARY -> new double[][]{{0.20, 0.20}};

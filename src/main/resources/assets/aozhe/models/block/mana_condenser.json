@@ -1,0 +1,12 @@
+{
+	"parent": "minecraft:block/cube",
+	"textures": {
+		"down": "aozhe:block/mana_condenser_bottom",
+		"up": "aozhe:block/mana_condenser_top",
+		"north": "aozhe:block/mana_condenser_front",
+		"west": "aozhe:block/mana_condenser_front",
+		"south": "aozhe:block/mana_condenser_side",
+		"east": "aozhe:block/mana_condenser_side",
+		"particle": "aozhe:block/mana_condenser_front"
+	}
+}

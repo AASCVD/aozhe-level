@@ -38,6 +38,7 @@ import com.zeroday.aozhe.spell.HolyCannonSpell;
 import com.zeroday.aozhe.spell.HolyBlessingSpell;
 import com.zeroday.aozhe.spell.NatureBurstSpell;
 import com.zeroday.aozhe.spell.ArcaneFlightSpell;
+import com.zeroday.aozhe.spell.ArcaneOrbSpell;
 import com.zeroday.aozhe.spell.UtilitySpells;
 import com.zeroday.aozhe.wand.WandComponents;
 import com.zeroday.aozhe.wand.WandData;
@@ -86,6 +87,24 @@ public final class WandSpellScreen extends Screen {
 	}
 
 	private static SpellStyle styleFor(Identifier id) {
+		if (com.zeroday.aozhe.spell.NatureDomainSpell.ID.equals(id)) {
+			return new SpellStyle(0xFFFFD86A, 0xFF5A4218, 0xFFF2FFE8, SpellIcons.kindOf(id.toString()),
+					"spell.aozhe.nature_domain.tag", "spell.aozhe.nature_domain.stats", "spell.aozhe.nature_domain.desc");
+		}
+		com.zeroday.aozhe.spell.NatureAttackSpells.NatureAttackSpell nature =
+				com.zeroday.aozhe.spell.NatureAttackSpells.byId(id);
+		if (nature != null) {
+			int accent = switch (nature.maxQuality()) {
+				case COMMON -> 0xFF9BE88A;
+				case RARE -> 0xFF6FD8C8;
+				case EPIC -> 0xFFE6C06A;
+				default -> 0xFFB8F0A0;
+			};
+			return new SpellStyle(accent, darken(accent), 0xFFE8FFE0, SpellIcons.kindOf(id.toString()),
+					"spell." + id.getNamespace() + "." + id.getPath() + ".tag",
+					"spell." + id.getNamespace() + "." + id.getPath() + ".stats",
+					"spell." + id.getNamespace() + "." + id.getPath() + ".desc");
+		}
 		if (RejuvenationSpell.ID.equals(id)) {
 			return new SpellStyle(0xFF3FD68F, 0xFF14523F, 0xFF8FF5C0, 1,
 					"spell.aozhe.rejuvenation.tag", "spell.aozhe.rejuvenation.stats", "spell.aozhe.rejuvenation.desc");
@@ -209,6 +228,10 @@ public final class WandSpellScreen extends Screen {
 		if (UtilitySpells.ARCANE_SIGHT_ID.equals(id)) {
 			return new SpellStyle(0xFFD0AFFF, 0xFF3A2060, 0xFFF2E6FF, 32,
 					"spell.aozhe.arcane_sight.tag", "spell.aozhe.arcane_sight.stats", "spell.aozhe.arcane_sight.desc");
+		}
+		if (ArcaneOrbSpell.ID.equals(id)) {
+			return new SpellStyle(0xFFC58BFF, 0xFF3A1C6A, 0xFFF3E8FF, 33,
+					"spell.aozhe.arcane_orb.tag", "spell.aozhe.arcane_orb.stats", "spell.aozhe.arcane_orb.desc");
 		}
 		return new SpellStyle(0xFF9A8CFF, 0xFF3A2F66, 0xFFD6CEFF, 5,
 				"spell.aozhe.custom.tag", "spell.aozhe.custom.stats", "spell.aozhe.custom.desc");
@@ -575,6 +598,9 @@ public final class WandSpellScreen extends Screen {
 		} else if (UtilitySpells.ARCANE_SIGHT_ID.equals(spell.id())) {
 			effectLine = Component.translatable("screen.aozhe.spell_effect_arcane_sight");
 			effectColor = 0xFFD0AFFF;
+		} else if (ArcaneOrbSpell.ID.equals(spell.id())) {
+			effectLine = Component.translatable("screen.aozhe.spell_effect_arcane_orb");
+			effectColor = 0xFFC58BFF;
 		} else if (HolyCannonSpell.ID.equals(spell.id())) {
 			double flatImm = Math.min(HolyCannonSpell.FLAT_CAP, HolyCannonSpell.BASE_FLAT_IMMEDIATE * damageMult + flatSpellBonus);
 			double pctImm = Math.min(HolyCannonSpell.PERCENT_CAP, HolyCannonSpell.BASE_PERCENT_IMMEDIATE * damageMult) * 100.0;
@@ -583,6 +609,12 @@ public final class WandSpellScreen extends Screen {
 			effectLine = Component.translatable("screen.aozhe.spell_effect_holy_cannon",
 					WandServiceFmt.fmt(flatImm), WandServiceFmt.fmt(pctImm), WandServiceFmt.fmt(flatCh), WandServiceFmt.fmt(pctCh));
 			effectColor = 0xFFFFE8B0;
+		} else if (com.zeroday.aozhe.spell.NatureDomainSpell.ID.equals(spell.id())) {
+			effectLine = Component.translatable("spell.aozhe.nature_domain.desc");
+			effectColor = 0xFFD8FFD0;
+		} else if (com.zeroday.aozhe.spell.NatureAttackSpells.byId(spell.id()) != null) {
+			effectLine = Component.translatable("spell.aozhe." + spell.id().getPath() + ".desc");
+			effectColor = 0xFFD8FFD0;
 		} else {
 			effectLine = Component.translatable("screen.aozhe.spell_effect_custom", WandServiceFmt.fmt(damageMult));
 			effectColor = 0xFFD6CEFF;
@@ -658,6 +690,14 @@ public final class WandSpellScreen extends Screen {
 		graphics.fill(cx - 3, cy - 3, cx + 3, cy + 3, 0xFFFFD86B);
 		graphics.fill(cx - 1, cy - 1, cx + 1, cy + 1, 0xFFFFFFFF);
 	}
+
+	private static int darken(int argb) {
+		int r = (argb >> 16) & 0xFF;
+		int g = (argb >> 8) & 0xFF;
+		int b = argb & 0xFF;
+		return 0xFF000000 | ((r / 3) << 16) | ((g / 3) << 8) | (b / 3);
+	}
+
 
 	@Override
 	public boolean isPauseScreen() {

@@ -47,6 +47,7 @@ public class AozheMod implements ModInitializer {
 		WandComponents.init();
 		com.zeroday.aozhe.guild.GuildMedals.init();
 		AozheBlocks.init();
+		com.zeroday.aozhe.registry.AozheBlockEntities.init();
 		AozheItems.init();
 		AozheMenus.init();
 		AozheWands.init();

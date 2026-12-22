@@ -46,6 +46,12 @@ public final class SpellVfxEntities {
 	public static final EntityType<SpellVfxEntity> HOLY_BLESSING_VFX = register("holy_blessing_vfx");
 	/** 自然小球（type 32）：vfxStyle 0=飞行绿球，1=命中绿色爆炸。 */
 	public static final EntityType<SpellVfxEntity> NATURE_ORB_VFX = register("nature_orb_vfx");
+	/** 奥能大球（type 33）：vfxStyle >= 0 为飞行/蓄力球（数值=充能百分比），<0 为爆炸（-(chargePercent+2)）。 */
+	public static final EntityType<SpellVfxEntity> ARCANE_ORB_VFX = register("arcane_orb_vfx");
+	/** 自然攻击法术特效（type 34）：style<0 藤蔓/叶刃射线 -(变体+1)；style>0 落点绽放 变体*100+半径。 */
+	public static final EntityType<SpellVfxEntity> NATURE_ATTACK_VFX = register("nature_attack_vfx");
+	/** 史诗·自然领域大法阵（type 35）：style 0=60格吟唱法阵，1=100格天空领域，2=缓慢淡出。 */
+	public static final EntityType<SpellVfxEntity> NATURE_DOMAIN_VFX = register("nature_domain_vfx");
 
 	private SpellVfxEntities() {
 	}
@@ -156,6 +162,15 @@ public final class SpellVfxEntities {
 		}
 		if (type == NATURE_ORB_VFX) {
 			return 32;
+		}
+		if (type == ARCANE_ORB_VFX) {
+			return 33;
+		}
+		if (type == NATURE_ATTACK_VFX) {
+			return 34;
+		}
+		if (type == NATURE_DOMAIN_VFX) {
+			return 35;
 		}
 		return 0;
 	}

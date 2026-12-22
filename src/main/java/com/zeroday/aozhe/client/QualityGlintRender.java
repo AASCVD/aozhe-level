@@ -17,7 +17,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class QualityGlintRender {
 	private static final ThreadLocal<Integer> CURRENT_TIER = ThreadLocal.withInitial(() -> 0);
-	private static final Map<String, RenderType> CACHE = new ConcurrentHashMap<>();
+	// 按图集缓存各品质 RenderType：避免每帧每物品拼接 String/创建捕获 lambda 与临时 byte[]
+	private static final Map<Identifier, RenderType[]> CACHE = new ConcurrentHashMap<>();
 	private static final int MAX_TIER = 7;
 
 	private QualityGlintRender() {
@@ -36,20 +37,33 @@ public final class QualityGlintRender {
 		if (original == null || atlas == null) {
 			return original;
 		}
-		String key = atlas + "#" + clamped;
-		return CACHE.computeIfAbsent(key, ignored -> {
-			Identifier glintTexture = Identifier.fromNamespaceAndPath("aozhe", "textures/misc/glint/tier" + clamped + ".png");
-			RenderSetup setup = RenderSetup.builder(RenderPipelines.ITEM_CUTOUT_GLINT)
-					.withTexture("Sampler0", atlas)
-					.withTexture("GlintSampler", glintTexture)
-					.setTextureTransform(TextureTransform.GLINT_TEXTURING)
-					.useLightmap()
-					.useOverlay()
-					.affectsCrumbling()
-					.setOutline(RenderSetup.OutlineProperty.AFFECTS_OUTLINE)
-					.createRenderSetup();
-			String safeAtlas = atlas.getNamespace() + "_" + atlas.getPath().replace('/', '_').replace('.', '_');
-			return RenderTypeAccessor.aozhe$create("aozhe_quality_glint_" + clamped + "_" + safeAtlas, setup);
-		});
+		RenderType[] tiers = CACHE.computeIfAbsent(atlas, ignored -> new RenderType[MAX_TIER + 1]);
+		RenderType cached = tiers[clamped];
+		if (cached != null) {
+			return cached;
+		}
+		synchronized (tiers) {
+			cached = tiers[clamped];
+			if (cached == null) {
+				cached = build(clamped, atlas);
+				tiers[clamped] = cached;
+			}
+			return cached;
+		}
+	}
+
+	private static RenderType build(int tier, Identifier atlas) {
+		Identifier glintTexture = Identifier.fromNamespaceAndPath("aozhe", "textures/misc/glint/tier" + tier + ".png");
+		RenderSetup setup = RenderSetup.builder(RenderPipelines.ITEM_CUTOUT_GLINT)
+				.withTexture("Sampler0", atlas)
+				.withTexture("GlintSampler", glintTexture)
+				.setTextureTransform(TextureTransform.GLINT_TEXTURING)
+				.useLightmap()
+				.useOverlay()
+				.affectsCrumbling()
+				.setOutline(RenderSetup.OutlineProperty.AFFECTS_OUTLINE)
+				.createRenderSetup();
+		String safeAtlas = atlas.getNamespace() + "_" + atlas.getPath().replace('/', '_').replace('.', '_');
+		return RenderTypeAccessor.aozhe$create("aozhe_quality_glint_" + tier + "_" + safeAtlas, setup);
 	}
 }

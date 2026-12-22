@@ -188,7 +188,8 @@ public final class SpellCastManager {
 		if (slotBonus) {
 			speedMultiplier *= 1.20;
 		}
-		return Math.max(1L, (long) Math.ceil(spell.baseChantTicks() / speedMultiplier));
+		double qualityTimeFactor = 1.0 - clamp(data.qualityEnum().chantTimeReduction(), 0.0, 0.90);
+		return Math.max(1L, (long) Math.ceil(spell.baseChantTicks() * qualityTimeFactor / speedMultiplier));
 	}
 
 	/** 含目标冰霜效果（吟唱速度 -30% → 吟唱时间 ÷ 0.70）的实际吟唱 tick。 */

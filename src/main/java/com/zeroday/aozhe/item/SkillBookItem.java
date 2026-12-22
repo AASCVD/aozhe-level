@@ -43,7 +43,7 @@ public class SkillBookItem extends Item {
 	}
 
 	public static WandQuality clampQuality(Identifier spellId, WandQuality quality) {
-		// 每种法术目前只有唯一的固定品质（复春/剑刃/爆雷=普通，圣骑士盾=优秀）
+		// 技能书品质恒等于法术原 maxQuality（例：剑刃=普通，自然领域=传说）
 		return SpellRegistry.maxQuality(spellId);
 	}
 
@@ -57,7 +57,7 @@ public class SkillBookItem extends Item {
 		return stack.get(SKILL_BOOK);
 	}
 
-	/** 读取技能书数据并把品质钳制到该法术允许的最高品质（现有法术均为普通）。 */
+	/** 读取技能书数据并把品质钳制到该法术原 maxQuality。 */
 	public static SkillBookData normalizedDataOf(ItemStack stack) {
 		SkillBookData data = stack.get(SKILL_BOOK);
 		if (data == null) {
